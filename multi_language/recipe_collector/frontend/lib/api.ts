@@ -46,7 +46,13 @@ async function getErrorMessage(
 ): Promise<string> {
   const errorData = await response.json().catch(() => null);
 
-  return errorData?.detail ?? fallbackMessage;
+  if (typeof errorData?.detail === "string") return errorData.detail;
+  if (Array.isArray(errorData?.detail)) {
+    return errorData.detail.map((issue: { loc?: (string | number)[]; msg?: string }) =>
+      `${issue.loc?.slice(1).join(".") || "Recipe"}: ${issue.msg || "Invalid value"}`
+    ).join("; ");
+  }
+  return fallbackMessage;
 }
 
 function throwIfAuthFailed(response: Response, message: string): void {
@@ -89,7 +95,7 @@ export async function loginAdmin(password: string): Promise<string> {
   });
 
   if (!response.ok) {
-    throw new Error("Wrong password");
+    throw new Error(await getErrorMessage(response, "Login failed. Please try again."));
   }
 
   const data = await response.json();

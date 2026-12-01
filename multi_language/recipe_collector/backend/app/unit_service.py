@@ -133,6 +133,7 @@ def analyze_ingredient_units(ingredients: list[str]) -> dict[str, list[str]]:
 
 
 def convert_ingredient_units(ingredient: str) -> tuple[str, list[str]]:
+    ingredient = replace_unicode_fractions(ingredient)
     warnings = []
 
     def replace_match(match: re.Match[str]) -> str:
@@ -157,6 +158,8 @@ def convert_ingredient_units(ingredient: str) -> tuple[str, list[str]]:
             return f"{format_grams(amount * 453.592)} g"
 
         if unit in {"cup", "cups"}:
+            if looks_like_liquid_ingredient(ingredient):
+                return f"{format_amount(amount * 240)} ml"
             cup_conversion = find_cup_gram_conversion(ingredient)
 
             if cup_conversion is not None:
@@ -181,42 +184,42 @@ def convert_ingredient_units(ingredient: str) -> tuple[str, list[str]]:
 def parse_amount(value: str) -> float | None:
     value = value.strip().replace(",", ".")
 
-    if " " in value and "/" in value:
-        whole_number, fraction = value.split(" ", 1)
-        return float(whole_number) + float(Fraction(fraction))
-
-    if "/" in value:
-        return float(Fraction(value))
-
     try:
+        if " " in value and "/" in value:
+            whole_number, fraction = value.split(" ", 1)
+            return float(whole_number) + float(Fraction(fraction))
+        if "/" in value:
+            return float(Fraction(value))
         return float(value)
-    except ValueError:
+    except (ValueError, ZeroDivisionError):
         return None
 
 
 def replace_unicode_fractions(value: str) -> str:
     for unicode_fraction, decimal_value in UNICODE_FRACTIONS.items():
-        if unicode_fraction in value:
-            value = value.replace(unicode_fraction, format_amount(decimal_value))
+        value = re.sub(r"(\d+)\s*" + unicode_fraction,
+                       lambda m: format_amount(int(m.group(1)) + decimal_value), value)
+        value = value.replace(unicode_fraction, str(Fraction(decimal_value).limit_denominator(16)))
 
     return value
 
 
 def looks_like_liquid_ingredient(ingredient: str) -> bool:
     normalized = ingredient.lower()
-    return any(keyword in normalized for keyword in LIQUID_CUP_KEYWORDS)
+    return any(re.search(rf"\b{re.escape(keyword)}\b", normalized) for keyword in LIQUID_CUP_KEYWORDS)
 
 
 def find_cup_gram_conversion(ingredient: str) -> int | None:
     normalized = ingredient.lower()
 
+    matches = []
     for conversion in CUP_GRAM_CONVERSIONS:
         keywords = conversion["keywords"]
 
-        if any(keyword in normalized for keyword in keywords):
-            return int(conversion["grams_per_cup"])
-
-    return None
+        for keyword in keywords:
+            if re.search(rf"\b{re.escape(keyword)}\b", normalized):
+                matches.append((len(keyword), int(conversion["grams_per_cup"])))
+    return max(matches)[1] if matches else None
 
 
 def format_amount(value: float) -> str:

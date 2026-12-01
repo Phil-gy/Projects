@@ -24,3 +24,15 @@ class RecipeImage(SQLModel, table=True):
     public_id: Optional[str] = None
     is_cover: bool = False
     created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class ImageDeletion(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    public_id: str
+    last_attempt: float = Field(default=0, index=True)
+
+
+class LoginAttempt(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    client: str = Field(index=True)
+    created_at: float = Field(index=True)

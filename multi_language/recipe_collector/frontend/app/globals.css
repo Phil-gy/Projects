@@ -303,12 +303,6 @@ h1 {
 .glassPanel,
 .tipCard,
 .emptyState,
-.recipeCard {
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.08);
-  backdrop-filter: blur(14px);
-}
 
 .glassPanel {
   padding: 28px;
@@ -433,16 +427,7 @@ h1 {
   gap: 24px;
 }
 
-.recipeCard {
-  overflow: hidden;
-  border-radius: 30px;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
 
-.recipeCard:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 30px 80px rgba(15, 23, 42, 0.13);
-}
 
 .recipeCardImage,
 .recipeImagePlaceholder {
@@ -624,10 +609,6 @@ h1 {
   }
 }
 
-.recipeCardClickableArea {
-  display: block;
-  height: 100%;
-}
 
 .openRecipeHint {
   margin: 20px 0 0;
@@ -1352,16 +1333,5 @@ h1 {
   .recipeCard img,
   .recipeImage {
     height: 220px;
-  }
-}
-
-
-@media (max-width: 850px) {
-  .recipeFilters {
-    grid-template-columns: 1fr;
-  }
-
-  .recipeFilters .secondaryButton {
-    width: 100%;
   }
 }

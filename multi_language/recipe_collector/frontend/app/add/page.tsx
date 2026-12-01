@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Navigation from "@/components/Navigation";
 import { useEffect, useState } from "react";
 import {
   AuthSessionExpiredError,
@@ -187,9 +188,7 @@ export default function AddRecipePage() {
     setDraft({
       ...draft,
       ingredients: value
-        .split("\n")
-        .map((item) => item.trim())
-        .filter((item) => item !== ""),
+        .split("\n"),
       converted_ingredients: [],
       unit_warnings: [],
     });
@@ -201,33 +200,33 @@ export default function AddRecipePage() {
     setDraft({
       ...draft,
       instructions: value
-        .split("\n")
-        .map((item) => item.trim())
-        .filter((item) => item !== ""),
+        .split("\n"),
     });
   }
 
   async function handleSave() {
     if (!draft) return;
+    const ingredients = draft.ingredients.map((item) => item.trim()).filter(Boolean);
+    const instructions = draft.instructions.map((item) => item.trim()).filter(Boolean);
 
     if (!draft.title.trim()) {
       alert("Please enter a recipe title.");
       return;
     }
 
-    if (draft.ingredients.length === 0) {
+    if (ingredients.length === 0) {
       alert("Please enter at least one ingredient.");
       return;
     }
 
-    if (draft.instructions.length === 0) {
+    if (instructions.length === 0) {
       alert("Please enter at least one instruction.");
       return;
     }
 
     try {
       setSaving(true);
-      const savedRecipe = await saveRecipe(draft);
+      const savedRecipe = await saveRecipe({ ...draft, ingredients, instructions });
       alert("Recipe saved!");
       window.location.href = `/recipes/${savedRecipe.id}`;
     } catch (error) {
@@ -237,7 +236,7 @@ export default function AddRecipePage() {
         return;
       }
 
-      alert("Recipe could not be saved.");
+      alert(error instanceof Error ? error.message : "Recipe could not be saved.");
     } finally {
       setSaving(false);
     }
@@ -245,16 +244,7 @@ export default function AddRecipePage() {
 
   return (
     <main className="appPage">
-      <nav className="topNav">
-        <Link href="/" className="brandLink">
-          Rabeas Recipes
-        </Link>
-
-        <div className="navLinks">
-          <Link href="/recipes">Recipes</Link>
-          <Link href="/add">Add</Link>
-        </div>
-      </nav>
+      <Navigation />
 
       <section className="addRecipeLayout">
         <div className="addRecipeCard">

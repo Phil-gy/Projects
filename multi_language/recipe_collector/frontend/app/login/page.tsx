@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import Navigation from "@/components/Navigation";
 import { useState } from "react";
 import { loginAdmin } from "@/lib/api";
 import { saveToken } from "@/lib/auth";
+import { safeNextPath } from "@/lib/redirects.mjs";
 
 export default function LoginPage() {
   const [password, setPassword] = useState("");
@@ -18,12 +19,9 @@ export default function LoginPage() {
       const searchParams = new URLSearchParams(window.location.search);
       const nextPath = searchParams.get("next");
 
-      window.location.href =
-        nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
-          ? nextPath
-          : "/recipes";
+      window.location.href = safeNextPath(nextPath, window.location.origin);
     } catch (error) {
-      alert("Wrong password.");
+      alert(error instanceof Error ? error.message : "Login failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -31,18 +29,9 @@ export default function LoginPage() {
 
   return (
     <main className="appPage">
-      <nav className="topNav">
-        <Link href="/" className="brandLink">
-          Recipe Collector
-        </Link>
+      <Navigation />
 
-        <div className="navLinks">
-          <Link href="/recipes">Recipes</Link>
-          <Link href="/add">Add</Link>
-        </div>
-      </nav>
-
-      <section className="loginPanel">
+      <form className="loginPanel" onSubmit={(event) => { event.preventDefault(); void handleLogin(); }}>
         <p className="eyebrow">Admin Login</p>
         <h1>Login</h1>
 
@@ -51,8 +40,10 @@ export default function LoginPage() {
           still view the recipe collection.
         </p>
 
-        <label className="formLabel">Admin password</label>
+        <label htmlFor="admin-password" className="formLabel">Admin password</label>
         <input
+          id="admin-password"
+          autoComplete="current-password"
           type="password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
@@ -61,13 +52,13 @@ export default function LoginPage() {
         />
 
         <button
-          onClick={handleLogin}
+          type="submit"
           disabled={loading || !password}
           className="saveButton"
         >
           {loading ? "Logging in..." : "Login"}
         </button>
-      </section>
+      </form>
     </main>
   );
 }

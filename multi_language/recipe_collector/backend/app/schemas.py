@@ -1,6 +1,6 @@
 from typing import Optional
 from datetime import datetime
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator, HttpUrl
 
 
 class RecipeCreate(BaseModel):
@@ -8,15 +8,50 @@ class RecipeCreate(BaseModel):
     source_url: str
     image_url: Optional[str] = None
     servings: Optional[str] = None
-    total_time: Optional[int] = None
-    ingredients: list[str]
-    instructions: list[str]
+    total_time: Optional[int] = Field(default=None, ge=0)
+    ingredients: list[str] = Field(min_length=1, max_length=500)
+    instructions: list[str] = Field(min_length=1, max_length=500)
     category: Optional[str] = None
     notes: Optional[str] = None
-    rating: Optional[float] = None
+    rating: Optional[float] = Field(default=None, ge=1, le=10, allow_inf_nan=False)
     image_options: Optional[list[str]] = None
     converted_ingredients: Optional[list[str]] = None
     unit_warnings: Optional[list[str]] = None
+
+    @field_validator("title")
+    @classmethod
+    def valid_title(cls, value: str) -> str:
+        value = value.strip()
+        if not value or len(value) > 300:
+            raise ValueError("Title must contain 1 to 300 characters")
+        return value
+
+    @field_validator("ingredients", "instructions")
+    @classmethod
+    def nonempty_items(cls, values: list[str]) -> list[str]:
+        values = [value.strip() for value in values]
+        if any(not value or len(value) > 10000 for value in values):
+            raise ValueError("Each entry must contain 1 to 10000 characters")
+        return values
+
+    @field_validator("source_url")
+    @classmethod
+    def valid_source(cls, value: str) -> str:
+        value = value.strip()
+        if value == "Manual recipe":
+            return value
+        return str(HttpUrl(value))
+
+    @field_validator("image_url")
+    @classmethod
+    def valid_image(cls, value: str | None) -> str | None:
+        return str(HttpUrl(value)) if value else None
+
+
+class RecipeDraft(RecipeCreate):
+    # Imports are editable drafts; saving still requires both lists to be filled.
+    ingredients: list[str] = Field(default_factory=list, max_length=500)
+    instructions: list[str] = Field(default_factory=list, max_length=500)
 
 
 class RecipeRead(BaseModel):
@@ -34,11 +69,11 @@ class RecipeRead(BaseModel):
 
 
 class ScrapeRequest(BaseModel):
-    url: str
+    url: HttpUrl
 
 
 class LoginRequest(BaseModel):
-    password: str
+    password: str = Field(min_length=1, max_length=1024)
 
 
 class LoginResponse(BaseModel):

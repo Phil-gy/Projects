@@ -1,7 +1,9 @@
 "use client";
 
+import { parseRating } from "@/lib/amounts.mjs";
 import { isLoggedIn } from "@/lib/auth";
 import Link from "next/link";
+import Navigation from "@/components/Navigation";
 import { useEffect, useState } from "react";
 import PortionCalculator from "@/components/PortionCalculator";
 import { useParams } from "next/navigation";
@@ -189,12 +191,7 @@ export default function RecipeDetailPage() {
 
       const coverImage = updatedImages.find((image) => image.is_cover);
 
-      if (coverImage) {
-        setRecipe({
-          ...recipe,
-          image_url: coverImage.image_url,
-        });
-      }
+      setRecipe({ ...recipe, image_url: coverImage?.image_url ?? null });
 
       alert("Image deleted!");
     } catch (error) {
@@ -218,9 +215,7 @@ export default function RecipeDetailPage() {
     setDraft({
       ...draft,
       ingredients: value
-        .split("\n")
-        .map((item) => item.trim())
-        .filter((item) => item !== ""),
+        .split("\n"),
     });
   }
 
@@ -230,59 +225,41 @@ export default function RecipeDetailPage() {
     setDraft({
       ...draft,
       instructions: value
-        .split("\n")
-        .map((item) => item.trim())
-        .filter((item) => item !== ""),
+        .split("\n"),
     });
   }
 
-function updateRating(value: string) {
-  if (!draft) return;
+  const ratingError = ratingInput.trim() !== "" && parseRating(ratingInput) === null;
 
-  setRatingInput(value);
-
-  if (value.trim() === "") {
-    setDraft({
-      ...draft,
-      rating: null,
-    });
-    return;
+  function updateRating(value: string) {
+    setRatingInput(value);
   }
 
-  const normalizedValue = value.replace(",", ".");
-
-  if (normalizedValue.endsWith(".")) {
-    return;
+  function beginEditing() {
+    if (!recipe) return;
+    setDraft({ ...recipe });
+    setRatingInput(recipe.rating == null ? "" : String(recipe.rating).replace(".", ","));
+    setIsEditing(true);
   }
-
-  const numberValue = Number(normalizedValue);
-
-  if (Number.isNaN(numberValue)) {
-    return;
-  }
-
-  if (numberValue < 1 || numberValue > 10) {
-    return;
-  }
-
-  setDraft({
-    ...draft,
-    rating: numberValue,
-  });
-}
 
   async function handleSave() {
-    if (!recipe || !draft) return;
+    if (!recipe || !draft || ratingError) return;
+    const ingredients = draft.ingredients.map((item) => item.trim()).filter(Boolean);
+    const instructions = draft.instructions.map((item) => item.trim()).filter(Boolean);
+    if (!draft.title.trim() || !ingredients.length || !instructions.length) {
+      alert("Please enter a title, ingredients and instructions.");
+      return;
+    }
 
     try {
       setSaving(true);
-      const updatedRecipe = await updateRecipe(recipe.id, draft);
+      const updatedRecipe = await updateRecipe(recipe.id, { ...draft, ingredients, instructions, rating: parseRating(ratingInput) });
       setRecipe(updatedRecipe);
       setIsEditing(false);
       alert("Recipe updated!");
     } catch (error) {
       console.error(error);
-      alert("Recipe could not be updated.");
+      alert(error instanceof Error ? error.message : "Recipe could not be updated.");
     } finally {
       setSaving(false);
     }
@@ -324,16 +301,7 @@ function updateRating(value: string) {
 
   return (
     <main className="appPage">
-      <nav className="topNav">
-        <Link href="/" className="brandLink">
-          Rabeas Recipes
-        </Link>
-
-        <div className="navLinks">
-          <Link href="/add">Add</Link>
-          <Link href="/recipes">Recipes</Link>
-        </div>
-      </nav>
+      <Navigation />
 
       <section className="recipeDetailLayout">
         <article className="recipeDetailCard">
@@ -494,21 +462,21 @@ function updateRating(value: string) {
               <div className="recipeActionRow">
                 {admin && (
                   <button
-                    onClick={() => setIsEditing(true)}
+                    onClick={beginEditing}
                     className="primaryButton"
                   >
                     Edit Recipe
                   </button>
                 )}
 
-                <a
+                {/^https?:\/\//i.test(recipe.source_url) && <a
                   href={recipe.source_url}
                   target="_blank"
                   rel="noreferrer"
                   className="secondaryButton"
                 >
                   Open Original
-                </a>
+                </a>}
 
                 {admin && (
                   <button onClick={handleDelete} className="dangerButton">
@@ -561,10 +529,13 @@ function updateRating(value: string) {
                 inputMode="decimal"
                 value={ratingInput}
                 onChange={(event) => updateRating(event.target.value)}
+                aria-invalid={ratingError}
+                aria-describedby={ratingError ? "rating-error" : undefined}
                 placeholder="9,5"
                 className="textInput"
               />
 
+              {ratingError && <p id="rating-error" role="alert">Please enter a rating between 1 and 10, or leave it empty.</p>}
               <label className="formLabel">Ingredients</label>
               <textarea
                 value={draft.ingredients.join("\n")}
@@ -594,7 +565,7 @@ function updateRating(value: string) {
               <div className="recipeActionRow">
                 <button
                   onClick={handleSave}
-                  disabled={saving}
+                  disabled={saving || ratingError}
                   className="saveButtonInline"
                 >
                   {saving ? "Saving..." : "Save Changes"}

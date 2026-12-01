@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { scaleIngredient } from "@/lib/amounts.mjs";
 
 type PortionCalculatorProps = {
   ingredients: string[];
@@ -14,56 +15,8 @@ function extractServingsNumber(servings?: string | null): number {
 
   if (!match) return 2;
 
-  return Number(match[0].replace(",", "."));
-}
-
-function formatNumber(value: number): string {
-  if (Number.isInteger(value)) {
-    return String(value);
-  }
-
-  const rounded = Math.round(value * 100) / 100;
-
-  if (rounded === 0.25) return "1/4";
-  if (rounded === 0.5) return "1/2";
-  if (rounded === 0.75) return "3/4";
-  if (rounded === 1.5) return "1 1/2";
-  if (rounded === 2.5) return "2 1/2";
-
-  return String(rounded).replace(".", ",");
-}
-
-function parseAmount(value: string): number | null {
-  const normalized = value.replace(",", ".");
-
-  if (normalized.includes("/")) {
-    const [top, bottom] = normalized.split("/").map(Number);
-
-    if (!top || !bottom) return null;
-
-    return top / bottom;
-  }
-
-  const number = Number(normalized);
-
-  if (Number.isNaN(number)) return null;
-
-  return number;
-}
-
-function scaleIngredient(ingredient: string, factor: number): string {
-  return ingredient.replace(
-    /(\d+(?:[.,]\d+)?|\d+\/\d+)/,
-    (match: string) => {
-      const amount = parseAmount(match);
-
-      if (amount === null) {
-        return match;
-      }
-
-      return formatNumber(amount * factor);
-    }
-  );
+  const value = Number(match[0].replace(",", "."));
+  return value > 0 && Number.isFinite(value) ? value : 2;
 }
 
 function parsePositiveNumber(value: string): number | null {
@@ -71,7 +24,7 @@ function parsePositiveNumber(value: string): number | null {
 
   const parsed = Number(value.replace(",", "."));
 
-  if (Number.isNaN(parsed)) return null;
+  if (!Number.isFinite(parsed)) return null;
   if (parsed <= 0) return null;
 
   return parsed;
@@ -112,10 +65,11 @@ export default function PortionCalculator({
 
       <div className="portionControls">
         <div>
-          <label className="formLabel">Original portions</label>
+          <label htmlFor="original-portions" className="formLabel">Original portions</label>
           <input
             type="text"
             inputMode="decimal"
+            id="original-portions"
             value={originalServingsInput}
             onChange={(event) => setOriginalServingsInput(event.target.value)}
             className="textInput"
@@ -123,10 +77,11 @@ export default function PortionCalculator({
         </div>
 
         <div>
-          <label className="formLabel">Wanted portions</label>
+          <label htmlFor="wanted-portions" className="formLabel">Wanted portions</label>
           <input
             type="text"
             inputMode="decimal"
+            id="wanted-portions"
             value={targetServingsInput}
             onChange={(event) => setTargetServingsInput(event.target.value)}
             className="textInput"

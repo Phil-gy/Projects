@@ -1,15 +1,19 @@
 import os
+import asyncio
+import logging
+from contextlib import asynccontextmanager, suppress
 
 import cloudinary
 import cloudinary.uploader
 
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session
 
 from app.database import create_db_and_tables, get_session, migrate_database
 from app.schemas import (
     RecipeCreate,
+    RecipeDraft,
     RecipeRead,
     ScrapeRequest,
     LoginRequest,
@@ -18,6 +22,12 @@ from app.schemas import (
 )
 from app.scraper_service import scrape_recipe_from_url
 from app.auth import create_admin_token, check_password, verify_admin_token
+from app.config import validate_auth_config
+from app.image_service import process_image_deletions
+from app.login_service import record_login_attempt
+from app.database import engine
+from app.models import ImageDeletion
+from pydantic import ValidationError
 from app.crud import (
     create_recipe,
     get_all_recipes,
@@ -31,7 +41,38 @@ from app.crud import (
     delete_recipe_image,
 )
 
-app = FastAPI(title="Recipe Collector API")
+logger = logging.getLogger(__name__)
+
+
+def cleanup_images():
+    with Session(engine) as session:
+        process_image_deletions(session)
+
+
+async def cleanup_loop():
+    while True:
+        try:
+            await asyncio.to_thread(cleanup_images)
+        except Exception:
+            logger.exception("Image cleanup will be retried")
+        await asyncio.sleep(60)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    validate_auth_config()
+    create_db_and_tables()
+    migrate_database()
+    task = asyncio.create_task(cleanup_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+
+app = FastAPI(title="Recipe Collector API", lifespan=lifespan)
 
 cloudinary.config(
     cloud_name=os.getenv("CLOUDINARY_CLOUD_NAME"),
@@ -53,19 +94,16 @@ app.add_middleware(
 )
 
 
-@app.on_event("startup")
-def on_startup():
-    create_db_and_tables()
-    migrate_database()
-
-
 @app.get("/")
 def root():
     return {"message": "Recipe Collector API is running"}
 
 
 @app.post("/auth/login", response_model=LoginResponse)
-def login(request: LoginRequest):
+def login(request: LoginRequest, http_request: Request, session: Session = Depends(get_session)):
+    # Do not trust client-supplied forwarding headers here.
+    client = http_request.client.host if http_request.client else "unknown"
+    record_login_attempt(session, client)
     if not check_password(request.password):
         raise HTTPException(status_code=401, detail="Wrong password")
 
@@ -78,18 +116,20 @@ def me(_: bool = Depends(verify_admin_token)):
     return {"role": "admin"}
 
 
-@app.post("/recipes/scrape", response_model=RecipeCreate)
+@app.post("/recipes/scrape", response_model=RecipeDraft)
 def scrape_recipe(
     request: ScrapeRequest,
     _: bool = Depends(verify_admin_token),
 ):
     try:
-        return scrape_recipe_from_url(request.url)
+        return RecipeDraft.model_validate(scrape_recipe_from_url(str(request.url)))
+    except ValidationError:
+        raise HTTPException(status_code=400, detail="The imported recipe is incomplete. Please add it manually.")
     except Exception as error:
         print("SCRAPER ERROR:", error)
         raise HTTPException(
             status_code=400,
-            detail=f"Could not scrape recipe: {str(error)}",
+            detail=str(error) if isinstance(error, ValueError) else "Could not import this recipe. Please add it manually.",
         )
 
 
@@ -163,11 +203,21 @@ def upload_recipe_image(
     if recipe is None:
         raise HTTPException(status_code=404, detail="Recipe not found")
 
+    if file.content_type not in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
+        raise HTTPException(400, "Please upload a JPEG, PNG, WebP or GIF image.")
+    file.file.seek(0, 2)
+    size = file.file.tell()
+    file.file.seek(0)
+    if size == 0 or size > 10 * 1024 * 1024:
+        raise HTTPException(400, "Images must be nonempty and no larger than 10 MB.")
+    public_id = None
     try:
         upload_result = cloudinary.uploader.upload(
             file.file,
             folder=f"rabeas-recipes/{recipe_id}",
             resource_type="image",
+            allowed_formats=["jpg", "png", "webp", "gif"],
+            timeout=30,
         )
 
         image_url = upload_result["secure_url"]
@@ -186,10 +236,14 @@ def upload_recipe_image(
         return image
 
     except Exception as error:
-        print("IMAGE UPLOAD ERROR:", error)
+        session.rollback()
+        if public_id:
+            session.add(ImageDeletion(public_id=public_id))
+            session.commit()
+        logger.exception("Image upload failed")
         raise HTTPException(
             status_code=400,
-            detail=f"Could not upload image: {str(error)}",
+            detail="Could not upload the image. Please try again.",
         )
 
 
@@ -232,11 +286,5 @@ def remove_recipe_image(
 
     if image is None:
         raise HTTPException(status_code=404, detail="Image not found")
-
-    if image.public_id:
-        try:
-            cloudinary.uploader.destroy(image.public_id)
-        except Exception as error:
-            print("CLOUDINARY DELETE ERROR:", error)
 
     return {"message": "Image deleted"}

@@ -1,23 +1,24 @@
 import os
 import time
 import jwt
+import secrets
 
 from fastapi import Header, HTTPException
+from app.config import validate_auth_config
 
 
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin")
-JWT_SECRET = os.getenv("JWT_SECRET", "local-development-secret")
 JWT_ALGORITHM = "HS256"
 TOKEN_EXPIRATION_SECONDS = 60 * 60 * 24 * 7
 
 
 def create_admin_token() -> str:
+    validate_auth_config()
     payload = {
         "role": "admin",
         "exp": int(time.time()) + TOKEN_EXPIRATION_SECONDS,
     }
 
-    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+    return jwt.encode(payload, os.environ["JWT_SECRET"], algorithm=JWT_ALGORITHM)
 
 
 def verify_admin_token(authorization: str | None = Header(default=None)) -> bool:
@@ -30,7 +31,7 @@ def verify_admin_token(authorization: str | None = Header(default=None)) -> bool
     token = authorization.replace("Bearer ", "")
 
     try:
-        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        payload = jwt.decode(token, os.environ["JWT_SECRET"], algorithms=[JWT_ALGORITHM], options={"require": ["exp", "role"]})
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
     except jwt.InvalidTokenError:
@@ -43,4 +44,5 @@ def verify_admin_token(authorization: str | None = Header(default=None)) -> bool
 
 
 def check_password(password: str) -> bool:
-    return password == ADMIN_PASSWORD
+    validate_auth_config()
+    return secrets.compare_digest(password.encode(), os.environ["ADMIN_PASSWORD"].encode())

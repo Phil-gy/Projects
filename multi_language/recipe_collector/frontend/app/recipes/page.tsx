@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Navigation from "@/components/Navigation";
 import { useEffect, useMemo, useState } from "react";
 import RecipeCard from "@/components/RecipeCard";
 import { getRecipes, Recipe } from "@/lib/api";
@@ -100,16 +101,7 @@ export default function RecipesPage() {
   if (loading) {
     return (
       <main className="appPage">
-        <nav className="topNav">
-          <Link href="/" className="brandLink">
-            Rabeas Recipes
-          </Link>
-
-          <div className="navLinks">
-            <Link href="/add">Add</Link>
-            <Link href="/recipes">Recipes</Link>
-          </div>
-        </nav>
+        <Navigation />
 
         <p>Loading recipes...</p>
       </main>
@@ -118,16 +110,7 @@ export default function RecipesPage() {
 
   return (
     <main className="appPage">
-      <nav className="topNav">
-        <Link href="/" className="brandLink">
-          Rabeas Recipes
-        </Link>
-
-        <div className="navLinks">
-          <Link href="/add">Add</Link>
-          <Link href="/recipes">Recipes</Link>
-        </div>
-      </nav>
+      <Navigation />
 
       <section className="recipesHeader">
         <div>

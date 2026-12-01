@@ -2,15 +2,25 @@
 backend/venv/
 backend/app/__pycache__/
 backend/**/*.pyc
+backend/tests/__pycache__/
+backend/app/*.pyc
+backend/.venv/
 backend/recipes.db
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
 
 # Node / Next
 frontend/node_modules/
 frontend/.next/
 frontend/out/
+frontend/tsconfig.tsbuildinfo
 
 # Environment files
 .env
+.env.*
+!.env.example
 .env.local
 .env.*.local
 

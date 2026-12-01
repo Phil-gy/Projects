@@ -23,8 +23,8 @@ function decodeTokenPayload(token: string): { exp?: number } | null {
 export function isTokenExpired(token: string): boolean {
   const payload = decodeTokenPayload(token);
 
-  if (!payload?.exp) {
-    return false;
+  if (typeof payload?.exp !== "number" || !Number.isFinite(payload.exp)) {
+    return true;
   }
 
   return payload.exp * 1000 <= Date.now();

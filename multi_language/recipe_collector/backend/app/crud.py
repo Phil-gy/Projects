@@ -1,7 +1,7 @@
 import json
 from sqlmodel import Session, select
 
-from app.models import Recipe, RecipeImage
+from app.models import Recipe, RecipeImage, ImageDeletion
 from app.schemas import RecipeCreate, RecipeRead
 
 
@@ -69,6 +69,11 @@ def delete_recipe(session: Session, recipe_id: int) -> bool:
     if recipe is None:
         return False
 
+    for image in get_recipe_images(session, recipe_id):
+        if image.public_id:
+            session.add(ImageDeletion(public_id=image.public_id))
+        session.delete(image)
+    session.flush()
     session.delete(recipe)
     session.commit()
 
@@ -178,6 +183,17 @@ def delete_recipe_image(
     if image is None or image.recipe_id != recipe_id:
         return None
 
+    recipe = session.get(Recipe, recipe_id)
+    remaining = [entry for entry in get_recipe_images(session, recipe_id) if entry.id != image_id]
+    if image.is_cover or (recipe and recipe.image_url == image.image_url):
+        for index, entry in enumerate(remaining):
+            entry.is_cover = index == 0
+            session.add(entry)
+        if recipe:
+            recipe.image_url = remaining[0].image_url if remaining else None
+            session.add(recipe)
+    if image.public_id:
+        session.add(ImageDeletion(public_id=image.public_id))
     session.delete(image)
     session.commit()
 
