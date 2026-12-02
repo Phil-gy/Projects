@@ -1,11 +1,13 @@
 "use client";
 
-import { recipeCategory, isInstagramSource } from "@/lib/recipe-browse.mjs";
+import { categoryLabel, recipeCategory, isInstagramSource } from "@/lib/recipe-browse.mjs";
 import { parseRating } from "@/lib/amounts.mjs";
 import { isLoggedIn } from "@/lib/auth";
 import Link from "next/link";
 import Navigation from "@/components/Navigation";
 import { useEffect, useState } from "react";
+import CookingMode from "@/components/CookingMode";
+import RecipePersonal from "@/components/RecipePersonal";
 import PortionCalculator from "@/components/PortionCalculator";
 import { useParams } from "next/navigation";
 import {
@@ -39,6 +41,7 @@ export default function RecipeDetailPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [editNotice, setEditNotice] = useState("");
   const [admin, setAdmin] = useState(false);
 
   useEffect(() => {
@@ -85,6 +88,12 @@ export default function RecipeDetailPage() {
       loadRecipe();
     }
   }, [id]);
+
+  useEffect(() => {
+    if (!isEditing || !draft) return;
+    try { localStorage.setItem(`recipe-edit-draft-${id}`, JSON.stringify({ draft, ratingInput })); }
+    catch { setEditNotice("Der Entwurf konnte auf diesem Gerät nicht gespeichert werden."); }
+  }, [id, isEditing, draft, ratingInput]);
 
   const selectedImage = images[selectedImageIndex];
 
@@ -237,6 +246,10 @@ export default function RecipeDetailPage() {
     if (!recipe) return;
     setDraft({ ...recipe });
     setRatingInput(recipe.rating == null ? "" : String(recipe.rating).replace(".", ","));
+    try {
+      const saved = localStorage.getItem(`recipe-edit-draft-${id}`);
+      if (saved) { const data = JSON.parse(saved); setDraft(data.draft); setRatingInput(data.ratingInput || ""); setEditNotice("Dein gespeicherter Bearbeitungsentwurf wurde wiederhergestellt."); }
+    } catch { setEditNotice("Der gespeicherte Entwurf konnte nicht gelesen werden."); }
     setIsEditing(true);
   }
 
@@ -252,6 +265,7 @@ export default function RecipeDetailPage() {
     try {
       setSaving(true);
       const updatedRecipe = await updateRecipe(recipe.id, { ...draft, ingredients, instructions, rating: parseRating(ratingInput) });
+      localStorage.removeItem(`recipe-edit-draft-${id}`);
       setRecipe(updatedRecipe);
       setIsEditing(false);
       alert("Recipe updated!");
@@ -300,20 +314,21 @@ export default function RecipeDetailPage() {
   return (
     <main className="appPage recipeDetailPage">
       <Navigation />
+      {editNotice && <p role="status">{editNotice}</p>}
 
       <section className="recipeDetailLayout">
         <article className="recipeDetailCard">
           {!isEditing && <header className="recipeIntro">
-            <Link href="/recipes" className="backToRecipes">← All recipes</Link>
+            <Link href="/recipes" className="backToRecipes">← Alle Rezepte</Link>
             <h1>{recipe.title}</h1>
             <div className="recipeDetailMeta">
               {recipe.total_time != null && <span>{recipe.total_time} min</span>}
               {recipe.servings && <span>{recipe.servings}</span>}
-              {recipeCategory(recipe.category) && <span>{recipeCategory(recipe.category)}</span>}
+              {recipeCategory(recipe.category) && <span>{categoryLabel(recipeCategory(recipe.category))}</span>}
               {recipe.rating != null && <span>★ {recipe.rating}/10</span>}
-              {isInstagramRecipe(recipe) && <span>From Instagram</span>}
+              {isInstagramRecipe(recipe) && <span>Von Instagram</span>}
             </div>
-            <nav className="recipeJumpLinks" aria-label="Recipe sections"><a href="#ingredients">Ingredients ↓</a><a href="#instructions">Method ↓</a></nav>
+            <nav className="recipeJumpLinks" aria-label="Rezeptabschnitte"><a href="#ingredients">Zutaten ↓</a><a href="#instructions">Zubereitung ↓</a></nav>
           </header>}
 
           {!isEditing && (
@@ -336,7 +351,7 @@ export default function RecipeDetailPage() {
                         <button
                           type="button"
                           onClick={showPreviousImage}
-                          aria-label="Previous image"
+                          aria-label="Vorheriges Bild"
                           className="galleryArrow galleryArrowLeft"
                         >
                           ‹
@@ -345,7 +360,7 @@ export default function RecipeDetailPage() {
                         <button
                           type="button"
                           onClick={showNextImage}
-                          aria-label="Next image"
+                          aria-label="Nächstes Bild"
                           className="galleryArrow galleryArrowRight"
                         >
                           ›
@@ -392,14 +407,14 @@ export default function RecipeDetailPage() {
               ) : (
                 <div className="recipeImagePlaceholder">
                   <span>🥘</span>
-                  <p>No pictures yet</p>
+                  <p>Noch keine Bilder</p>
                 </div>
               )}
 
               {admin && (
                 <div className="galleryAdminControls">
                   <label className="imageUploadLabel">
-                    {uploading ? "Uploading..." : "Upload picture"}
+                    {uploading ? "Hochladen …" : "Bild hochladen"}
                     <input
                       type="file"
                       accept="image/*"
@@ -416,7 +431,7 @@ export default function RecipeDetailPage() {
                         onClick={handleSetCoverImage}
                         className="secondaryButton"
                       >
-                        Set as cover
+                        Als Titelbild
                       </button>
 
                       <button
@@ -424,7 +439,7 @@ export default function RecipeDetailPage() {
                         onClick={handleDeleteImage}
                         className="dangerButton"
                       >
-                        Delete picture
+                        Bild entfernen
                       </button>
                     </>
                   )}
@@ -437,21 +452,16 @@ export default function RecipeDetailPage() {
             <>
             <PortionCalculator
             key={recipe.id}
+            recipeId={recipe.id}
             ingredients={recipe.ingredients}
             servings={recipe.servings}
               />
-              <section id="instructions" className="recipeDetailSection instructionSection">
-                <h2>Instructions</h2>
-                <ol>
-                  {recipe.instructions.map((step, index) => (
-                    <li key={index}>{step}</li>
-                  ))}
-                </ol>
-              </section>
+              <CookingMode id={recipe.id} instructions={recipe.instructions} />
+              <RecipePersonal id={recipe.id} />
 
               {recipe.notes && (
                 <section className="recipeDetailSection">
-                  <h2>Notes</h2>
+                  <h2>Notizen</h2>
                   <p>{recipe.notes}</p>
                 </section>
               )}
@@ -462,7 +472,7 @@ export default function RecipeDetailPage() {
                     onClick={beginEditing}
                     className="primaryButton"
                   >
-                    Edit Recipe
+                    Rezept bearbeiten
                   </button>
                 )}
 
@@ -472,22 +482,22 @@ export default function RecipeDetailPage() {
                   rel="noreferrer"
                   className="secondaryButton"
                 >
-                  Open Original
+                  Original öffnen
                 </a>}
 
                 {admin && (
                   <button onClick={handleDelete} className="dangerButton">
-                    Delete Recipe
+                    Rezept löschen
                   </button>
                 )}
               </div>
             </>
           ) : (
             <>
-              <p className="eyebrow">Edit Recipe</p>
+              <p className="eyebrow">Rezept bearbeiten</p>
               <h1>Edit recipe</h1>
 
-              <label className="formLabel">Title</label>
+              <label className="formLabel">Titel</label>
               <input
                 value={draft.title}
                 onChange={(event) =>
@@ -498,7 +508,7 @@ export default function RecipeDetailPage() {
 
               <div className="twoColumnForm">
                 <div>
-                  <label className="formLabel">Category</label>
+                  <label className="formLabel">Kategorie</label>
                   <input
                     value={draft.category ?? ""}
                     onChange={(event) =>
@@ -509,7 +519,7 @@ export default function RecipeDetailPage() {
                 </div>
 
                 <div>
-                  <label className="formLabel">Servings</label>
+                  <label className="formLabel">Portionen</label>
                   <input
                     value={draft.servings ?? ""}
                     onChange={(event) =>
@@ -533,7 +543,7 @@ export default function RecipeDetailPage() {
               />
 
               {ratingError && <p id="rating-error" role="alert">Please enter a rating between 1 and 10, or leave it empty.</p>}
-              <label className="formLabel">Ingredients</label>
+              <label className="formLabel">Zutaten</label>
               <textarea
                 value={draft.ingredients.join("\n")}
                 onChange={(event) => updateIngredients(event.target.value)}
@@ -541,7 +551,7 @@ export default function RecipeDetailPage() {
                 className="textArea"
               />
 
-              <label className="formLabel">Instructions</label>
+              <label className="formLabel">Zubereitung</label>
               <textarea
                 value={draft.instructions.join("\n")}
                 onChange={(event) => updateInstructions(event.target.value)}
@@ -549,7 +559,7 @@ export default function RecipeDetailPage() {
                 className="textArea"
               />
 
-              <label className="formLabel">Notes</label>
+              <label className="formLabel">Notizen</label>
               <textarea
                 value={draft.notes ?? ""}
                 onChange={(event) =>
@@ -565,14 +575,14 @@ export default function RecipeDetailPage() {
                   disabled={saving || ratingError}
                   className="saveButtonInline"
                 >
-                  {saving ? "Saving..." : "Save Changes"}
+                  {saving ? "Speichern …" : "Save Changes"}
                 </button>
 
                 <button
-                  onClick={() => setIsEditing(false)}
+                  onClick={() => { localStorage.removeItem(`recipe-edit-draft-${id}`); setIsEditing(false); setEditNotice(""); }}
                   className="secondaryButton"
                 >
-                  Cancel
+                  Abbrechen
                 </button>
               </div>
             </>

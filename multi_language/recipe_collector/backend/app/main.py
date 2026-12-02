@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager, suppress
 import cloudinary
 import cloudinary.uploader
 
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form, Request
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form, Request, Header, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session
 
@@ -26,11 +26,14 @@ from app.text_service import decode_html
 from app.http_service import MAX_BYTES
 from app.text_import_service import recipe_from_text
 from app.unit_service import add_unit_conversion_suggestions
-from app.auth import create_admin_token, check_password, verify_admin_token
+from app.auth import create_admin_session, check_password, verify_admin_token, revoke_session
 from app.shopping_routes import router as shopping_router
+from app.duplicate_service import reject_duplicate
+from app.backup_service import export_backup
 from app.config import validate_auth_config
 from app.image_service import process_image_deletions
 from app.login_service import record_login_attempt
+from app.request_limits import RequestSizeLimit
 from app.database import engine
 from app.models import ImageDeletion
 from pydantic import ValidationError, HttpUrl
@@ -79,6 +82,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Recipe Collector API", lifespan=lifespan)
+app.add_middleware(RequestSizeLimit)
 app.include_router(shopping_router)
 
 cloudinary.config(
@@ -114,8 +118,15 @@ def login(request: LoginRequest, http_request: Request, session: Session = Depen
     if not check_password(request.password):
         raise HTTPException(status_code=401, detail="Wrong password")
 
-    token = create_admin_token()
-    return LoginResponse(token=token)
+    revoke_session(session, http_request.headers.get("authorization"))
+    token, expires = create_admin_session(session, request.remember)
+    return LoginResponse(token=token, expires_at=expires)
+
+
+@app.post("/auth/logout")
+def logout(authorization: str | None = Header(default=None), session: Session = Depends(get_session)):
+    revoke_session(session, authorization)
+    return {"ok": True}
 
 
 @app.get("/auth/me")
@@ -126,8 +137,10 @@ def me(_: bool = Depends(verify_admin_token)):
 @app.post("/recipes/scrape", response_model=RecipeDraft)
 def scrape_recipe(
     request: ScrapeRequest,
+    session: Session = Depends(get_session),
     _: bool = Depends(verify_admin_token),
 ):
+    reject_duplicate(session, str(request.url))
     try:
         return RecipeDraft.model_validate(scrape_recipe_from_url(str(request.url)))
     except ValidationError:
@@ -175,6 +188,7 @@ def add_recipe(
     session: Session = Depends(get_session),
     _: bool = Depends(verify_admin_token),
 ):
+    reject_duplicate(session, recipe_data.source_url)
     recipe = create_recipe(session, recipe_data)
     return recipe_to_read(recipe)
 
@@ -183,6 +197,12 @@ def add_recipe(
 def list_recipes(session: Session = Depends(get_session)):
     recipes = get_all_recipes(session)
     return [recipe_to_read(recipe) for recipe in recipes]
+
+
+@app.get("/backup")
+def backup(session: Session = Depends(get_session), _: bool = Depends(verify_admin_token)):
+    from fastapi.responses import JSONResponse
+    return JSONResponse(export_backup(session), headers={"Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="rabeas-rezepte-backup.json"'})
 
 
 @app.get("/recipes/{recipe_id}", response_model=RecipeRead)
@@ -205,6 +225,7 @@ def edit_recipe(
     session: Session = Depends(get_session),
     _: bool = Depends(verify_admin_token),
 ):
+    reject_duplicate(session, recipe_data.source_url, recipe_id)
     recipe = update_recipe(session, recipe_id, recipe_data)
 
     if recipe is None:

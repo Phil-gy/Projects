@@ -1,192 +1,35 @@
 "use client";
-
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import Navigation from "@/components/Navigation";
+import RecipeCard from "@/components/RecipeCard";
 import { getRecipes, Recipe } from "@/lib/api";
-
-function isInstagramRecipe(recipe: Recipe): boolean {
-  return (
-    recipe.category?.toLowerCase() === "instagram" ||
-    recipe.source_url.toLowerCase().includes("instagram.com")
-  );
-}
 
 export default function HomePage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [randomRecipe, setRandomRecipe] = useState<Recipe | null>(null);
+  const [random, setRandom] = useState<Recipe | null>(null);
+  const [recent, setRecent] = useState<Recipe[]>([]);
+  const [favorites, setFavorites] = useState<Recipe[]>([]);
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    async function loadRecipes() {
-      try {
-        const loadedRecipes = await getRecipes();
-        setRecipes(loadedRecipes);
-
-        if (loadedRecipes.length > 0) {
-          const firstRandomRecipe =
-            loadedRecipes[Math.floor(Math.random() * loadedRecipes.length)];
-
-          setRandomRecipe(firstRandomRecipe);
-        }
-      } catch (error) {
-        console.error("Could not load recipes for homepage:", error);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadRecipes();
-  }, []);
-
-  function chooseRandomRecipe() {
-    if (recipes.length === 0) {
-      alert("No recipes saved yet.");
-      return;
-    }
-
-    if (recipes.length === 1) {
-      alert("You only have one saved recipe, so I cannot choose a different one yet.");
-      setRandomRecipe(recipes[0]);
-      return;
-    }
-
-    let newRandomRecipe = recipes[Math.floor(Math.random() * recipes.length)];
-
-    while (randomRecipe && newRandomRecipe.id === randomRecipe.id) {
-      newRandomRecipe = recipes[Math.floor(Math.random() * recipes.length)];
-    }
-
-    setRandomRecipe(newRandomRecipe);
-  }
-
-  return (
-    <main className="page">
-      <section className="hero">
-        <div className="heroContent">
-          <p className="eyebrow">Recipe Library for Rabea from Philipp</p>
-
-          <h1>Rabeas Recipes</h1>
-
-          <p className="subtitle">
-            Save recipes from different websites, extract ingredients and
-            instructions automatically, and organize everything in one clean
-            private collection.
-          </p>
-
-          <div className="buttonGroup">
-            <Link href="/add" className="primaryButton">
-              Add Recipe
-            </Link>
-
-            <Link href="/recipes" className="secondaryButton">
-              View Recipes
-            </Link>
-
-            <button
-              type="button"
-              onClick={chooseRandomRecipe}
-              className="randomButton"
-            >
-              Random Recipe
-            </button>
-            <Link href="/shopping-list" className="shoppingButton">
-              Shopping list
-            </Link>
-          </div>
-
-          <div className="featureGrid">
-            <div className="featureCard">
-              <span>🔗</span>
-              <h3>Import by URL</h3>
-              <p>Paste a recipe link and let the app extract the useful data.</p>
-            </div>
-
-            <div className="featureCard">
-              <span>🥘</span>
-              <h3>Organize Recipes</h3>
-              <p>Save recipes with categories, notes, ingredients and steps.</p>
-            </div>
-
-            <div className="featureCard">
-              <span>🔍</span>
-              <h3>Search Later</h3>
-              <p>Build your own searchable recipe collection over time.</p>
-            </div>
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="previewCard">
-            <div className="previewHeader">
-              <div>
-                <p className="smallLabel">Loading</p>
-                <h2>Loading random recipe...</h2>
-              </div>
-            </div>
-          </div>
-        ) : randomRecipe ? (
-          <Link
-            href={`/recipes/${randomRecipe.id}`}
-            className="previewCard homeRecipePreview"
-          >
-            {randomRecipe.image_url ? (
-              <img
-                src={randomRecipe.image_url}
-                alt={randomRecipe.title}
-                className={
-                  isInstagramRecipe(randomRecipe)
-                    ? "homeRecipeImage instagramRecipeImage"
-                    : "homeRecipeImage"
-                }
-              />
-            ) : (
-              <div className="homeRecipePlaceholder">
-                <span>🥘</span>
-              </div>
-            )}
-
-            <div className="homeRecipeContent">
-              <p className="smallLabel">Random saved recipe</p>
-              <h2>{randomRecipe.title}</h2>
-
-              <div className="recipeDetailMeta">
-                {randomRecipe.total_time && (
-                  <span>{randomRecipe.total_time} min</span>
-                )}
-
-                {randomRecipe.servings && <span>{randomRecipe.servings}</span>}
-
-                {randomRecipe.category && <span>{randomRecipe.category}</span>}
-              </div>
-
-              <p className="openRecipeHint">Open full recipe →</p>
-            </div>
-          </Link>
-        ) : (
-          <div className="previewCard">
-            <div className="previewHeader">
-              <div>
-                <p className="smallLabel">No recipe loaded</p>
-                <h2>Your saved recipes will appear here</h2>
-              </div>
-            </div>
-
-            <div className="ingredientBox">
-              <p>How to start</p>
-
-              <ul>
-                <li>Add your first recipe from a URL.</li>
-                <li>Save it to your private collection.</li>
-                <li>Then use the random button to discover one.</li>
-              </ul>
-            </div>
-
-            <Link href="/add" className="primaryButton">
-              Add Recipe
-            </Link>
-          </div>
-        )}
-      </section>
-    </main>
-  );
+    let active = true;
+    setLoading(true);
+    getRecipes().then((items) => {
+      if (!active) return;
+      setRecipes(items); setRandom(items.length ? items[Math.floor(Math.random() * items.length)] : null);
+      setFavorites(items.filter((item) => localStorage.getItem(`recipe-favorite-${item.id}`) === "true").slice(0, 4));
+      setRecent(items.filter((item) => localStorage.getItem(`recipe-last-cooked-${item.id}`)).sort((a, b) => (localStorage.getItem(`recipe-last-cooked-${b.id}`) || "").localeCompare(localStorage.getItem(`recipe-last-cooked-${a.id}`) || "")).slice(0, 4));
+      setError("");
+    }).catch(() => { if (active) setError("Die Rezepte konnten nicht geladen werden."); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [retry]);
+  return <main className="appPage homeDaily"><Navigation /><header className="homeDailyIntro"><p className="eyebrow">Für Rabea, von Philipp</p><h1>Was kochen wir heute?</h1><p className="subtitle">Eure Rezepte. Euer nächster Einkauf.</p></header>
+    <div className="homeActions"><Link className="primaryButton" href="/recipes">Rezepte entdecken</Link><Link className="shoppingButton" href="/shopping-list">Zur Einkaufsliste</Link><Link className="secondaryButton" href="/add">Rezept hinzufügen</Link><button className="randomButton" disabled={!recipes.length} onClick={() => { const options = recipes.filter((recipe) => recipe.id !== random?.id); const pool = options.length ? options : recipes; setRandom(pool[Math.floor(Math.random() * pool.length)]); document.getElementById("today-recipe")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Überrasch mich</button></div>
+    {error && <p role="alert">{error} <button className="secondaryButton" onClick={() => setRetry(retry + 1)}>Erneut versuchen</button></p>}
+    <div className="homeDailySections"><section id="today-recipe"><p className="eyebrow">Eine Idee für heute</p>{random ? <RecipeCard recipe={random} /> : <p>{loading ? "Rezepte werden geladen …" : "Euer erstes Rezept wartet darauf, gespeichert zu werden."}</p>}</section>
+    {!!favorites.length && <section><h2>Eure Favoriten</h2><div className="recipeGrid">{favorites.map((recipe) => <RecipeCard key={recipe.id} recipe={recipe} />)}</div></section>}
+    {!!recent.length && <section><h2>Zuletzt gekocht</h2><div className="recipeGrid">{recent.map((recipe) => <RecipeCard key={recipe.id} recipe={recipe} />)}</div></section>}</div>
+  </main>;
 }

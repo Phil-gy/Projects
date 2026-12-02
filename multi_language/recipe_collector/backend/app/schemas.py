@@ -74,6 +74,7 @@ class ScrapeRequest(BaseModel):
 
 class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
+    remember: bool = False
 
 
 class RecipeTextImport(BaseModel):
@@ -83,6 +84,7 @@ class RecipeTextImport(BaseModel):
 
 class LoginResponse(BaseModel):
     token: str
+    expires_at: float
 
 
 class RecipeImageRead(BaseModel):

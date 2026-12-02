@@ -46,6 +46,8 @@ function hasUnitSuggestions(recipe: RecipeDraft): boolean {
 }
 
 export default function AddRecipePage() {
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftNotice, setDraftNotice] = useState("");
   const [allowed, setAllowed] = useState(false);
   const [url, setUrl] = useState("");
   const [draft, setDraft] = useState<RecipeDraft | null>(null);
@@ -54,6 +56,19 @@ export default function AddRecipePage() {
   const [importError, setImportError] = useState("");
   const [htmlFile, setHtmlFile] = useState<File | null>(null);
   const [recipeText, setRecipeText] = useState("");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("recipe-add-draft");
+      if (saved) { const data = JSON.parse(saved); setDraft(data.draft); setUrl(data.url || ""); setRecipeText(data.recipeText || ""); setDraftNotice("Dein letzter Entwurf wurde wiederhergestellt."); }
+    } catch { setDraftNotice("Der gespeicherte Entwurf konnte nicht gelesen werden."); }
+    setDraftReady(true);
+  }, []);
+  useEffect(() => {
+    if (!draftReady) return;
+    try { localStorage.setItem("recipe-add-draft", JSON.stringify({ draft, url, recipeText })); }
+    catch { setDraftNotice("Der Entwurf konnte auf diesem Gerät nicht gespeichert werden."); }
+  }, [draftReady, draft, url, recipeText]);
 
   function redirectToLogin(nextPath?: string) {
     const fallbackPath =
@@ -273,6 +288,7 @@ export default function AddRecipePage() {
       setSaving(true);
       const savedRecipe = await saveRecipe({ ...draft, ingredients, instructions });
       alert("Recipe saved!");
+      localStorage.removeItem("recipe-add-draft");
       window.location.href = `/recipes/${savedRecipe.id}`;
     } catch (error) {
       console.error(error);
@@ -290,18 +306,18 @@ export default function AddRecipePage() {
   return (
     <main className="appPage">
       <Navigation />
+      {draftNotice && <p role="status">{draftNotice}</p>}
 
       <section className="addRecipeLayout">
         <div className="addRecipeCard">
-          <p className="eyebrow">Add Recipe</p>
-          <h1>Add a new recipe</h1>
+          <p className="eyebrow">Rezept hinzufügen</p>
+          <h1>Neues Rezept hinzufügen</h1>
 
           <p className="subtitle">
-            Paste a recipe link to import it automatically, or write your own
-            recipe manually.
+            Importiere ein Rezept über seinen Link oder schreibe dein eigenes Rezept auf.
           </p>
 
-          <label htmlFor="import-recipe-url" className="formLabel">Recipe URL</label>
+          <label htmlFor="import-recipe-url" className="formLabel">Rezept-Link</label>
           <input
             id="import-recipe-url"
             type="url"
@@ -318,7 +334,7 @@ export default function AddRecipePage() {
               disabled={loading || saving || !url.trim()}
               className="primaryButton"
             >
-              {loading ? "Scraping..." : "Scrape Recipe"}
+              {loading ? "Importieren …" : "Rezept importieren"}
             </button>
 
             <button
@@ -327,22 +343,22 @@ export default function AddRecipePage() {
               className="secondaryButton"
               type="button"
             >
-              Write recipe manually
+              Rezept selbst schreiben
             </button>
           </div>
           {importError && <p className="importError" role="alert">{importError}</p>}
           <details className="savedPageImport" open={importError ? true : undefined}>
-            <summary>Website blocking the import? More ways to import</summary>
-            <h3>On your phone: paste the recipe</h3>
-            <p>Copy the title, ingredients and method from the recipe page and paste them below. Include the headings Ingredients/Zutaten and Instructions/Zubereitung, with one ingredient or step per line. Review the draft before saving.</p>
-            <label htmlFor="pasted-recipe" className="formLabel">Recipe text</label>
+            <summary>Import blockiert? Weitere Möglichkeiten</summary>
+            <h3>Am Handy: Rezepttext einfügen</h3>
+            <p>Kopiere Titel, Zutaten und Zubereitung hier hinein. Nutze die Überschriften Zutaten und Zubereitung und schreibe jede Zutat und jeden Schritt in eine eigene Zeile. Prüfe den Entwurf vor dem Speichern.</p>
+            <label htmlFor="pasted-recipe" className="formLabel">Rezepttext</label>
             <textarea id="pasted-recipe" className="textArea" rows={8} maxLength={200000} value={recipeText} onChange={(event) => setRecipeText(event.target.value)} placeholder={"Recipe title\n\nIngredients\n200 g flour\n\nInstructions\nMix and bake."} />
-            <button type="button" className="secondaryButton" disabled={!recipeText.trim() || !url.trim() || loading || saving} onClick={handleTextImport}>Create draft from text</button>
-            <h3>On a computer: import a saved page</h3>
-            <p>Open the recipe in your browser and wait until the ingredients and steps appear. On a computer, save the page as HTML (Ctrl+S or Cmd+S), then upload that HTML file here. Keep the original URL above. PDF files and screenshots are not supported.</p>
-            <label htmlFor="saved-recipe-page" className="formLabel">Saved recipe page</label>
+            <button type="button" className="secondaryButton" disabled={!recipeText.trim() || !url.trim() || loading || saving} onClick={handleTextImport}>Entwurf aus Text erstellen</button>
+            <h3>Am Computer: gespeicherte Webseite importieren</h3>
+            <p>Öffne das Rezept und warte, bis Zutaten und Schritte sichtbar sind. Speichere die Seite als HTML (Strg+S oder Cmd+S) und lade sie hier hoch. Lass den Original-Link oben stehen. PDFs und Screenshots werden nicht unterstützt.</p>
+            <label htmlFor="saved-recipe-page" className="formLabel">Gespeicherte Rezeptseite</label>
             <input id="saved-recipe-page" type="file" accept=".html,.htm,text/html" disabled={loading || saving} onChange={(event) => setHtmlFile(event.target.files?.[0] ?? null)} />
-            <button type="button" className="secondaryButton" disabled={!htmlFile || loading || saving || !url.trim()} onClick={handleHtmlImport}>{loading ? "Importing..." : "Import saved page"}</button>
+            <button type="button" className="secondaryButton" disabled={!htmlFile || loading || saving || !url.trim()} onClick={handleHtmlImport}>{loading ? "Importieren …" : "Gespeicherte Seite importieren"}</button>
           </details>
         </div>
 
@@ -350,13 +366,13 @@ export default function AddRecipePage() {
           <div className="addRecipeCard">
             <p className="eyebrow">
               {draft.source_url === "Manual recipe"
-                ? "Manual Recipe"
-                : "Review Recipe"}
+                ? "Eigenes Rezept"
+                : "Rezept prüfen"}
             </p>
 
-            <h2>Recipe details</h2>
+            <h2>Rezeptdetails</h2>
 
-            <label className="formLabel">Title</label>
+            <label className="formLabel">Titel</label>
             <input
               value={draft.title}
               onChange={(event) =>
@@ -366,7 +382,7 @@ export default function AddRecipePage() {
               className="textInput"
             />
 
-            <label className="formLabel">Image URL</label>
+            <label className="formLabel">Bild-Link</label>
             <input
               value={draft.image_url ?? ""}
               onChange={(event) =>
@@ -379,7 +395,7 @@ export default function AddRecipePage() {
             {draft.image_url && (
               <img
                 src={draft.image_url}
-                alt={draft.title || "Recipe preview"}
+                alt={draft.title || "Rezeptvorschau"}
                 className={
                   isInstagramRecipe(draft)
                     ? "manualRecipePreviewImage instagramRecipeImage"
@@ -400,7 +416,7 @@ export default function AddRecipePage() {
                         ? "scrapedImageOption scrapedImageOptionActive"
                         : "scrapedImageOption"
                     }
-                    aria-label="Choose this scraped image"
+                    aria-label="Dieses Bild verwenden"
                   >
                     <img src={imageUrl} alt="" />
                   </button>
@@ -410,31 +426,31 @@ export default function AddRecipePage() {
 
             <div className="twoColumnForm">
               <div>
-                <label className="formLabel">Category</label>
+                <label className="formLabel">Kategorie</label>
                 <input
                   value={draft.category ?? ""}
                   onChange={(event) =>
                     updateDraftField("category", event.target.value)
                   }
-                  placeholder="Dinner, Pasta, Dessert..."
+                  placeholder="Hauptgericht, Pasta, Dessert …"
                   className="textInput"
                 />
               </div>
 
               <div>
-                <label className="formLabel">Servings</label>
+                <label className="formLabel">Portionen</label>
                 <input
                   value={draft.servings ?? ""}
                   onChange={(event) =>
                     updateDraftField("servings", event.target.value)
                   }
-                  placeholder="2 servings"
+                  placeholder="2 Portionen"
                   className="textInput"
                 />
               </div>
             </div>
 
-            <label className="formLabel">Total time in minutes</label>
+            <label className="formLabel">Gesamtzeit in Minuten</label>
             <input
               type="number"
               value={draft.total_time ?? ""}
@@ -443,7 +459,7 @@ export default function AddRecipePage() {
               className="textInput"
             />
 
-            <label className="formLabel">Ingredients</label>
+            <label className="formLabel">Zutaten</label>
             <textarea
               value={draft.ingredients.join("\n")}
               onChange={(event) => updateIngredients(event.target.value)}
@@ -456,8 +472,8 @@ export default function AddRecipePage() {
               <section className="unitSuggestionBox">
                 <div className="unitSuggestionHeader">
                   <div>
-                    <p className="unitSuggestionLabel">US units detected</p>
-                    <h3>Conversion suggestion</h3>
+                    <p className="unitSuggestionLabel">US-Einheiten erkannt</p>
+                    <h3>Umrechnungsvorschlag</h3>
                   </div>
 
                   <div className="unitSuggestionActions">
@@ -468,7 +484,7 @@ export default function AddRecipePage() {
                           onClick={applyConvertedIngredients}
                           className="secondaryButton"
                         >
-                          Use suggestion
+                          Vorschlag übernehmen
                         </button>
                       )}
 
@@ -477,7 +493,7 @@ export default function AddRecipePage() {
                       onClick={dismissUnitSuggestions}
                       className="secondaryButton"
                     >
-                      Dismiss
+                      Schließen
                     </button>
                   </div>
                 </div>
@@ -501,7 +517,7 @@ export default function AddRecipePage() {
               </section>
             )}
 
-            <label className="formLabel">Instructions</label>
+            <label className="formLabel">Zubereitung</label>
             <textarea
               value={draft.instructions.join("\n")}
               onChange={(event) => updateInstructions(event.target.value)}
@@ -512,13 +528,13 @@ export default function AddRecipePage() {
               className="textArea"
             />
 
-            <label className="formLabel">Notes</label>
+            <label className="formLabel">Notizen</label>
             <textarea
               value={draft.notes ?? ""}
               onChange={(event) =>
                 updateDraftField("notes", event.target.value)
               }
-              placeholder="Optional notes..."
+              placeholder="Optionale Notizen …"
               rows={5}
               className="textArea"
             />
@@ -529,7 +545,7 @@ export default function AddRecipePage() {
                 disabled={saving}
                 className="saveButtonInline"
               >
-                {saving ? "Saving..." : "Save Recipe"}
+                {saving ? "Speichern …" : "Rezept speichern"}
               </button>
 
               <button
@@ -537,7 +553,7 @@ export default function AddRecipePage() {
                 className="secondaryButton"
                 type="button"
               >
-                Cancel
+                Abbrechen
               </button>
             </div>
           </div>

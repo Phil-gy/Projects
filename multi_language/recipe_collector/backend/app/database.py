@@ -36,26 +36,33 @@ def migrate_database():
             connection.execute(text("SELECT pg_advisory_xact_lock(724031)"))
         connection.execute(text("CREATE TABLE IF NOT EXISTS schema_migration (version VARCHAR(100) PRIMARY KEY)"))
         version = "001_recipe_rating_float"
-        if connection.execute(text("SELECT version FROM schema_migration WHERE version=:version"), {"version": version}).first():
-            return
-        columns = {column["name"]: column for column in inspect(connection).get_columns("recipe")}
-        if "rating" not in columns:
-            if DATABASE_URL.startswith("sqlite"):
-                connection.execute(text("ALTER TABLE recipe ADD COLUMN rating FLOAT"))
-            else:
-                connection.execute(
-                    text("ALTER TABLE recipe ADD COLUMN rating DOUBLE PRECISION")
-                )
-        else:
-            if connection.dialect.name == "postgresql" and not isinstance(columns["rating"]["type"], Float):
-                connection.execute(
-                    text(
-                        "ALTER TABLE recipe "
-                        "ALTER COLUMN rating TYPE DOUBLE PRECISION "
-                        "USING rating::DOUBLE PRECISION"
+        applied = connection.execute(text("SELECT version FROM schema_migration WHERE version=:version"), {"version": version}).first()
+        if not applied:
+            columns = {column["name"]: column for column in inspect(connection).get_columns("recipe")}
+            if "rating" not in columns:
+                if DATABASE_URL.startswith("sqlite"):
+                    connection.execute(text("ALTER TABLE recipe ADD COLUMN rating FLOAT"))
+                else:
+                    connection.execute(
+                        text("ALTER TABLE recipe ADD COLUMN rating DOUBLE PRECISION")
                     )
-                )
-        connection.execute(text("INSERT INTO schema_migration(version) VALUES (:version)"), {"version": version})
+            else:
+                if connection.dialect.name == "postgresql" and not isinstance(columns["rating"]["type"], Float):
+                    connection.execute(
+                        text(
+                            "ALTER TABLE recipe "
+                            "ALTER COLUMN rating TYPE DOUBLE PRECISION "
+                            "USING rating::DOUBLE PRECISION"
+                        )
+                    )
+            connection.execute(text("INSERT INTO schema_migration(version) VALUES (:version)"), {"version": version})
+        if inspect(connection).has_table("shoppingoperation"):
+            operation_columns = {column["name"] for column in inspect(connection).get_columns("shoppingoperation")}
+            if "result_id" not in operation_columns:
+                connection.execute(text("ALTER TABLE shoppingoperation ADD COLUMN result_id INTEGER"))
+            if "resolved_ids" not in operation_columns:
+                connection.execute(text("ALTER TABLE shoppingoperation ADD COLUMN resolved_ids VARCHAR NOT NULL DEFAULT '[]'"))
+
 
 
 def get_session():

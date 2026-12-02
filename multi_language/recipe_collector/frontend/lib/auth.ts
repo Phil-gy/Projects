@@ -1,66 +1,31 @@
-const TOKEN_KEY = "recipe_collector_admin_token";
+const KEY = "recipe_session_expiry";
 
-function decodeTokenPayload(token: string): { exp?: number } | null {
-  try {
-    const [, payload] = token.split(".");
-
-    if (!payload) {
-      return null;
-    }
-
-    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
-    const paddedBase64 = base64.padEnd(
-      base64.length + ((4 - (base64.length % 4)) % 4),
-      "=",
-    );
-
-    return JSON.parse(atob(paddedBase64));
-  } catch {
-    return null;
-  }
+// Only a UI hint is stored here. The credential lives exclusively in an HttpOnly cookie.
+export function saveToken(expiry: string, remember = false) {
+  localStorage.removeItem("recipe_collector_admin_token");
+  localStorage.removeItem(KEY); sessionStorage.removeItem(KEY);
+  localStorage.setItem(KEY, expiry); // Non-secret hint shared by tabs; cookie lifetime enforces remember.
 }
-
-export function isTokenExpired(token: string): boolean {
-  const payload = decodeTokenPayload(token);
-
-  if (typeof payload?.exp !== "number" || !Number.isFinite(payload.exp)) {
-    return true;
-  }
-
-  return payload.exp * 1000 <= Date.now();
-}
-
-export function saveToken(token: string) {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  localStorage.setItem(TOKEN_KEY, token);
-}
-
 export function getToken(): string | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  const token = localStorage.getItem(TOKEN_KEY);
-
-  if (token && isTokenExpired(token)) {
-    removeToken();
-    return null;
-  }
-
-  return token;
+  if (typeof window === "undefined") return null;
+  const value = sessionStorage.getItem(KEY) || localStorage.getItem(KEY);
+  if (!value || Number(value) * 1000 <= Date.now()) { removeToken(); return null; }
+  return value;
 }
-
 export function removeToken() {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  localStorage.removeItem(TOKEN_KEY);
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(KEY); sessionStorage.removeItem(KEY);
+  localStorage.removeItem("recipe_collector_admin_token");
 }
-
-export function isLoggedIn(): boolean {
-  return getToken() !== null;
+export function isLoggedIn() { return getToken() !== null; }
+export function isTokenExpired(value: string) { return Number(value) * 1000 <= Date.now(); }
+export async function logout() {
+  const { queuedShopping, syncShopping } = await import("./shopping-store");
+  if (queuedShopping().length) { await syncShopping(); if (queuedShopping().length) throw new Error("Bitte zuerst online gehen und deine Änderungen synchronisieren."); }
+  const response = await fetch("/api/backend/auth/logout", { method: "POST" });
+  if (!response.ok) throw new Error("Abmelden fehlgeschlagen. Bitte erneut versuchen.");
+  removeToken();
+  localStorage.removeItem("recipe-shopping-cache-v2");
+  localStorage.removeItem("recipe-shopping-queue-v2");
+  window.location.href = "/login";
 }

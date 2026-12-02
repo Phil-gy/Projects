@@ -1,58 +1,82 @@
-# Railway deployment
+# Deployment und Betrieb
 
-## Shared shopping list
+## Vor dem Push
 
-Deploy both frontend and backend for `/shopping-list`. No new secrets or paid services are required.
-The existing startup table creation creates `shoppingitem` automatically. Use the same persistent PostgreSQL database as the recipes.
-All shopping-list reads and changes require the existing admin login, so the list is not public. Both phones share the same list.
-Changes save to the backend immediately; the screen refreshes every 15 seconds while visible and when you return to it. An internet connection is required to save changes; failed changes are rolled back and shown as an error.
-Tapping a product moves it to “In the bag”. Undo or tapping a bought product restores it; items are not permanently deleted.
-The product illustrations are unmodified Twemoji 14.0.2 SVG assets stored locally in `frontend/public/groceries`, with attribution and the CC BY 4.0 license included.
+Die Änderung umfasst Backend **und** Frontend. Zuerst eine Datenbanksicherung erstellen, dann beide Railway-Dienste aus demselben Commit deployen (Backend zuerst). Bestehende JWT-Anmeldungen werden bewusst ungültig; danach einmal neu anmelden.
 
-The project `.gitignore` excludes local secrets, databases, dependency directories, build output, caches, logs, backups and private keys. Environment examples, application code, tests, lockfiles and public illustration assets remain eligible for Git. Existing tracked files were checked separately; ignore rules alone do not untrack files.
+| Railway-Einstellung | Backend | Frontend |
+| --- | --- | --- |
+| Root Directory | `/multi_language/recipe_collector/backend` | `/multi_language/recipe_collector/frontend` |
+| Runtime | Python 3.13 (mindestens 3.11.5) | Node 22 |
+| Build | Requirements installieren | `npm ci && npm run build` |
+| Start | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` | `npm run start -- --hostname 0.0.0.0 --port $PORT` |
 
-Run checks before pushing, using Node 22 and a Python environment with the backend requirements installed.
+Backend-Variablen: `DATABASE_URL` (persistentes PostgreSQL), `ADMIN_PASSWORD` (mindestens 12 Zeichen), `JWT_SECRET` (mindestens 32 zufällige Zeichen), die bestehenden `CLOUDINARY_*`-Zugangsdaten. Die Startprüfung bleibt aktiv. Keine schwachen Ersatzschlüssel verwenden. Ein Passwort- oder Secretwechsel macht bestehende Sitzungen ungültig.
+
+Frontend: `API_BASE_URL` auf die Backend-URL setzen. Das ist eine **serverseitige** Variable. Die bestehende Variable `NEXT_PUBLIC_API_BASE_URL` funktioniert als Fallback weiter. Ohne eine dieser Variablen zeigt das Frontend auf localhost und erreicht Railway nicht. Es werden keine neuen externen Dienste benötigt.
+
+Das Frontend verwendet `/api/backend/*` als Proxy. Anmeldedaten bleiben im HttpOnly-Cookie; in Produktion ist es immer Secure und SameSite=Lax. Schreibzugriffe prüfen den Origin gegen den tatsächlich angefragten Host, auch hinter einem Reverse Proxy. Keine Browser-Cookies zwischen Railway- und IONOS-Domains teilen. Backend-API-Aufrufe bleiben serverseitig authentifiziert. Ohne Häkchen gibt es ein Browser-Sitzungscookie mit höchstens 12 Stunden Serverlaufzeit; mit Häkchen 30 Tage. Abmelden widerruft die Sitzung in der Datenbank. Das Passwort wird nicht im Browser gespeichert.
+
+Neue Tabellen werden automatisch angelegt. Vorhandene Rezepte/Einkaufsprodukte bleiben erhalten. Die Migrationen sind wiederholbar; vorhandene Duplikate werden nicht ungefragt gelöscht.
+
+## Prüfen
 
 ```powershell
 cd backend
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
+python -m pip_audit -r requirements.txt --no-deps --disable-pip
 cd ../frontend
 npm ci
-npm test
-npm run typecheck
+npm audit --omit=dev
 npm run build
 ```
 
-## Services
+`npm run build` führt über `prebuild` automatisch Tests und Typprüfung aus. Damit scheitert auch ein Railway-Frontend-Build bei fehlgeschlagenen Prüfungen.
 
-The Git repository root is above `multi_language`. Set a separate Railway root directory for each service, relative to the Git repository root:
+Der GitHub-Workflow ist in `ci/recipe-checks.yml` vorbereitet. GitHub entdeckt Workflows nur im **Repository-Hauptverzeichnis**, das außerhalb dieses beschreibbaren Projektbereichs liegt. Einmal vom Projektordner aus ausführen:
 
-| Setting | Backend | Frontend |
-| --- | --- | --- |
-| Root directory | `/multi_language/recipe_collector/backend` | `/multi_language/recipe_collector/frontend` |
-| Build | Install `requirements.txt` | `npm ci && npm run build` |
-| Start | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` | `npm run start -- --hostname 0.0.0.0 --port $PORT` |
-| Runtime | Python compatible with requirements | Node 22 |
+```powershell
+./ci/install-github-workflow.ps1
+```
 
-Backend Railway variables:
+Danach auch `.github/workflows/recipe-checks.yml` im Projects-Repository prüfen und committen. Der Workflow testet Backend und Frontend und prüft beide Abhängigkeitslisten. In Railway zusätzlich „Wait for CI“ aktivieren, wenn das Deployment auf die GitHub-Prüfungen warten soll. Diese Kontoeinstellung wurde hier nicht verändert.
 
-- `DATABASE_URL`: Railway PostgreSQL connection URL. Do not use the example SQLite database for production without a persistent volume.
-- `ADMIN_PASSWORD`: unique password of at least 12 characters. Example placeholders are rejected at startup.
-- `JWT_SECRET`: random secret of at least 32 characters. Changing it invalidates existing logins.
-- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: image storage credentials.
+## Alltag und Offline-Verhalten
 
-Frontend Railway variable:
+- Gemeinsame Einkaufsliste: serverseitig geschützt, Aktualisierung alle 15 Sekunden und bei Rückkehr zur Seite. Ein Produkt antippen zum Abhaken; Rückgängig oder erneut antippen stellt es wieder her. Produkte lassen sich bearbeiten und entfernen.
+- Änderungen landen zuerst dauerhaft im Gerätespeicher und werden anschließend synchronisiert. Die Warteschlange bleibt nach Neuladen und Verbindungsfehlern erhalten. Eindeutige Operations-IDs verhindern doppelte Mengen bei Wiederholungen. Abmelden wartet auf ausstehende Änderungen.
+- Der Service Worker speichert nur die Oberfläche und lokale Assets, niemals API-Antworten oder Anmelde-Endpunkte. Die Einkaufsliste muss nach dem Update mindestens einmal online geöffnet werden, damit Oberfläche und Skripte für einen Offline-Neustart vorhanden sind. Browser können lokalen Speicher bei Platzmangel löschen.
+- Zutaten können mit den angepassten Portionen ausgewählt werden. Vorräte lassen sich abwählen. Gleiche Produkte mit kompatiblen Zahlen/Einheiten werden zusammengezählt; Varianten, unbekannte Mengen und verschiedene Einheiten bleiben getrennt. Bildzuordnungen sind keine Produktidentitäten: Hafermilch wird nicht zu Milch.
+- Entwürfe, Favoriten, Kochnotizen, Portionen und Kochfortschritt bleiben auf dem jeweiligen Gerät. Diese persönlichen Daten werden nicht automatisch zwischen Handys synchronisiert. Die Einkaufsliste und Rezepte werden gemeinsam gespeichert.
+- Der Kochmodus versucht, den Bildschirm wach zu halten. Der Browser kann das ablehnen; dann erscheint ein Hinweis. Zahlen in Zubereitungsschritten werden nicht automatisch skaliert.
+- Produktillustrationen: bestehende Twemoji-SVGs, lokal mit CC-BY-4.0-Attribution. Keine KI-Bilder.
 
-- `NEXT_PUBLIC_API_BASE_URL`: the public HTTPS backend URL, without a trailing slash. It must be set at build time; rebuild after changing it. Never place passwords or secrets in a `NEXT_PUBLIC_` variable.
+## Backups und Wiederherstellung
 
-If the frontend domain changes, update the backend CORS allowlist in `app/main.py` as well. The current allowlist includes the two `rabeasrezepte.de` domains and local development.
+Unter `/settings` lässt sich ein JSON-Backup herunterladen: Rezepte, Bildverweise, Einkaufsliste und persönliche Daten dieses Geräts. Keine Passwörter oder Sitzungs-Tokens. Bilddateien selbst müssen separat bei Cloudinary beziehungsweise dem ursprünglichen Bildanbieter gesichert werden.
 
-Before a production update, back up PostgreSQL. Startup creates tables and runs the rating migration automatically.
+Für einen privaten zeitgesteuerten Sicherungsjob:
 
-## Review and push
+```bash
+# DATABASE_URL ausschließlich als geheime Umgebungsvariable des Jobs setzen.
+cd backend
+python export_backup.py /private/backups/recipes-YYYY-MM-DD.json
+```
 
-From `multi_language`, stage the project specifically:
+Der Zielpfad sollte pro Lauf ein neues Datum verwenden. Job/Speicher und Railway-PostgreSQL-Backups müssen im Hostingkonto eingerichtet werden; hier wurde kein wiederkehrender Hostingjob angelegt.
+
+Wiederherstellung nur mit `DATABASE_URL` einer **leeren** Datenbank:
+
+```bash
+python restore_backup.py /private/backups/recipes-YYYY-MM-DD.json
+```
+
+Das Skript akzeptiert auch die unter `/settings` exportierte Datei und stellt deren Serverteil transaktional wieder her. Bestehende Daten werden nicht überschrieben; Browserdaten im optionalen `device`-Teil bleiben im Backup und werden nicht vom Backend importiert. Ein automatisierter Roundtrip-Test prüft Rezepte, Bilder und anschließende neue Datensätze. Ein Wiederherstellungstest mit eurem echten Railway-Backup steht noch aus.
+
+## Git
+
+Vom Ordner `multi_language` aus gezielt den Projektordner aufnehmen:
 
 ```powershell
 git status --short
@@ -60,21 +84,18 @@ git diff -- recipe_collector
 git add -- recipe_collector
 git diff --cached --stat
 git diff --cached
-git commit -m "Fix recipe editing, import validation and authentication"
+# Bei installiertem CI-Workflow diesen zusätzlich aus dem Repository-Hauptverzeichnis aufnehmen.
+git commit -m "Secure sessions and improve mobile cooking and shopping"
 git push
 ```
 
-Review all staged changes, including anything staged before these commands. Environment examples may be committed; actual environment files, databases, dependency directories and build output should stay untracked. Ignore rules do not remove files already tracked by Git.
+Kein blindes `git add .`: Im Monorepo könnten andere Projekte oder bereits getrackte sensible Dateien mitkommen. Die Ignore-Regeln schließen lokale Secrets, Datenbanken, Abhängigkeiten, Build-Ausgaben und Backups aus; sie entfernen bereits getrackte Dateien nicht automatisch. Hier wurde nichts committed, gepusht oder live deployt.
 
-`git add` only stages files. Deployment occurs after a commit is pushed to the branch connected to Railway, provided autodeploy is enabled and service settings are correct.
+## Verifikation dieser Änderung
 
-## Verification in this environment (2026-12-01)
-
-- Six backend core tests passed, including validation of editable incomplete imports.
-- Three frontend tests passed, including external redirect rejection.
-- Backend Python files passed syntax compilation.
-- Full backend tests could not run: SQLAlchemy and urllib3 are missing, and package downloads failed because DNS resolution was unavailable.
-- Frontend typecheck and production build could not run: dependencies could not be downloaded. Local Node is 18.18.2; the project requires Node 22.
-- Git status/diff could not be verified here: the Git invocation fails resolving the parent repository path containing spaces.
-
-Complete the blocked checks in a working local environment before deploying. These results do not establish that production deployment succeeds.
+- 32 Backend-Tests mit vollständig installierten Produktionsanforderungen unter Python 3.12; 16 Frontend-Tests.
+- Typprüfung bestanden. Vollständiger Next.js-Produktionsbuild einschließlich statischer Seiten bestanden.
+- Der lokale Windows-Sandbox-Dateirechtefehler beim Anlegen generierter `.segments`-Ordner erforderte für den Build einen temporären Quellkopie-Ordner, vorbereitete Ausgabeordner und einen einzelnen Build-Worker. Diese lokalen Testeinstellungen wurden nicht in die Produktionskonfiguration übernommen. Ein frischer Railway/Linux-Build bleibt vor Livebetrieb zu prüfen.
+- npm-Audit und Audit der gepinnten Python-Abhängigkeiten melden keine bekannten Schwachstellen. Das ersetzt keine vollständige Sicherheitsprüfung.
+- Browserprüfung: 320/390 Pixel, Anmeldung, skalierte Zutatenübernahme ohne Vorrat, Mengenbearbeitung, Abhaken/Rückgängig, Neuladen von Portionen/Kochschritt/Favoriten/Notizen; Offline-Warteschlange nach Neuladen und spätere Synchronisierung. Produktionsoberfläche ließ sich mit gestopptem Frontend-Server erneut öffnen und weiter bedienen.
+- Kein Live-Deployment und kein produktiver Datenbank-Restore ausgeführt. Git-Status/Index des übergeordneten Repositories konnten wegen Dateizugriffsrechten nicht mit Git geprüft werden.

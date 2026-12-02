@@ -38,6 +38,19 @@ class LoginAttempt(SQLModel, table=True):
     created_at: float = Field(index=True)
 
 
+class AdminSession(SQLModel, table=True):
+    token_hash: str = Field(primary_key=True)
+    expires_at: float = Field(index=True)
+    credential_version: str
+
+
+class ShoppingOperation(SQLModel, table=True):
+    operation_id: str = Field(primary_key=True, max_length=80)
+    result_id: Optional[int] = None
+    resolved_ids: str = "[]"
+    created_at: float = Field(index=True)
+
+
 class ShoppingItem(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(max_length=120)

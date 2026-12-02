@@ -1,46 +1,48 @@
+import hashlib
+import hmac
 import os
-import time
-import jwt
 import secrets
+import time
 
-from fastapi import Header, HTTPException
+from fastapi import Depends, Header, HTTPException
+from sqlmodel import Session, delete
 from app.config import validate_auth_config
+from app.database import get_session
+from app.models import AdminSession
 
 
-JWT_ALGORITHM = "HS256"
-TOKEN_EXPIRATION_SECONDS = 60 * 60 * 24 * 7
+def credential_version():
+    return hmac.new(os.environ["JWT_SECRET"].encode(), os.environ["ADMIN_PASSWORD"].encode(), hashlib.sha256).hexdigest()
 
 
-def create_admin_token() -> str:
+def create_admin_session(session: Session, remember: bool = False):
     validate_auth_config()
-    payload = {
-        "role": "admin",
-        "exp": int(time.time()) + TOKEN_EXPIRATION_SECONDS,
-    }
+    token = secrets.token_urlsafe(48)
+    expires = time.time() + (30 * 86400 if remember else 12 * 3600)
+    session.exec(delete(AdminSession).where(AdminSession.expires_at <= time.time()))
+    session.add(AdminSession(token_hash=hashlib.sha256(token.encode()).hexdigest(), expires_at=expires, credential_version=credential_version()))
+    session.commit()
+    return token, expires
 
-    return jwt.encode(payload, os.environ["JWT_SECRET"], algorithm=JWT_ALGORITHM)
 
-
-def verify_admin_token(authorization: str | None = Header(default=None)) -> bool:
-    if authorization is None:
-        raise HTTPException(status_code=401, detail="Missing authorization header")
-
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Invalid authorization header")
-
-    token = authorization.replace("Bearer ", "")
-
-    try:
-        payload = jwt.decode(token, os.environ["JWT_SECRET"], algorithms=[JWT_ALGORITHM], options={"require": ["exp", "role"]})
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(status_code=401, detail="Token expired")
-    except jwt.InvalidTokenError:
-        raise HTTPException(status_code=401, detail="Invalid token")
-
-    if payload.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Admin access required")
-
+def verify_admin_token(authorization: str | None = Header(default=None), session: Session = Depends(get_session)) -> bool:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(401, "Missing authorization header")
+    token = authorization[7:]
+    if len(token) > 256:
+        raise HTTPException(401, "Invalid token")
+    record = session.get(AdminSession, hashlib.sha256(token.encode()).hexdigest())
+    if record is None or record.expires_at <= time.time() or not hmac.compare_digest(record.credential_version, credential_version()):
+        raise HTTPException(401, "Token expired")
     return True
+
+
+def revoke_session(session: Session, authorization: str | None):
+    if authorization and authorization.startswith("Bearer "):
+        record = session.get(AdminSession, hashlib.sha256(authorization[7:].encode()).hexdigest())
+        if record:
+            session.delete(record)
+            session.commit()
 
 
 def check_password(password: str) -> bool:

@@ -138,3 +138,60 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   *, *::before, *::after { transition-duration: 0s !important; }
 }
 
+
+/* Daily-use controls: comfortable touch targets and a clear mobile hierarchy. */
+button, input, select, textarea { touch-action: manipulation; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid #b65b31; outline-offset: 3px; }
+.rememberChoice { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 12px 0; }
+.rememberChoice input, .ingredientTransfer input { width: 22px; height: 22px; flex-shrink: 0; accent-color: #356b58; }
+.accountNav { display: flex; gap: 16px; align-items: center; font-size: 14px; }
+.accountNav button { min-height: 44px; border: 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.bottomNav { display: none; }
+.homeDailyIntro { margin: 36px 0 24px; }
+.homeDailyIntro h1 { font-size: clamp(32px, 5vw, 64px); letter-spacing: -.04em; max-width: 760px; line-height: 1.08; }
+.homeDailyIntro .subtitle { margin-top: 16px; }
+.homeActions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 36px; }
+.homeActions > * { min-height: 58px; padding: 18px 12px; text-align: center; justify-content: center; }
+.homeDailySections { display: grid; gap: 36px; }
+.homeDailySections > section:first-child { max-width: 540px; scroll-margin-top: 20px; }
+.homeDailySections h2 { margin-bottom: 20px; }
+.ingredientTransfer { margin-top: 20px; padding: 20px; background: #f0f3eb; border-radius: 16px; }
+.ingredientTransfer label { display: flex; align-items: center; gap: 12px; padding: 12px 0; min-height: 48px; }
+.ingredientTransfer > a { display: inline-block; margin: 16px; }
+.syncStatus { color: #53675c; font-size: 13px; margin: 12px 0 28px; }
+.shoppingTileWrap { position: relative; min-width: 0; }
+.shoppingTileWrap .shoppingTile { width: 100%; }
+.tileEdit { width: 100%; min-height: 44px; background: transparent; border: 0; color: #476253; text-decoration: underline; font-size: 13px; cursor: pointer; }
+.dialogBackdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: #16231db3; }
+.editDialog { width: min(100%, 480px); max-height: 90dvh; overflow-y: auto; padding: 24px; border-radius: 22px; background: #fffdf8; box-shadow: 0 24px 80px #0003; }
+.editDialog > label { display: block; margin: 18px 0; }
+.editDialog .buttonGroup { display: flex; flex-wrap: wrap; gap: 10px; }
+.personalRecipe details { margin-top: 24px; }
+.personalRecipe summary { min-height: 44px; cursor: pointer; }
+.cookingStep { font-size: clamp(21px, 3vw, 30px); line-height: 1.7; margin: 24px 0; }
+.cookingActive { border: 2px solid #356b58; }
+.cookingActive .buttonGroup { display: flex; flex-wrap: wrap; gap: 12px; }
+.collectionFilterPanel { flex-wrap: wrap; }
+@media (max-width: 700px) {
+  body { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+  .topNav { flex-wrap: wrap; gap: 10px; }
+  .topNav .navLinks { display: none; }
+  .accountNav { margin-left: auto; gap: 12px; }
+  .bottomNav { position: fixed; bottom: 0; inset-inline: 0; z-index: 50; display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); background: #fffdf8f5; border-top: 1px solid #deded0; backdrop-filter: blur(12px); }
+  .bottomNav a { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px; gap: 3px; border-radius: 12px; color: #586258; font-size: 12px; text-decoration: none; }
+  .bottomNav a > span { font-size: 23px; line-height: 1.1; }
+  .bottomNav a[aria-current="page"] { background: #e5eee4; color: #214e3c; font-weight: 700; }
+  .homeDailyIntro { margin: 20px 0; }
+  .homeDailyIntro .subtitle { font-size: 16px; }
+  .homeActions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 28px; }
+  .homeActions > * { font-size: 14px; border-radius: 16px; min-height: 60px; padding: 14px 10px; }
+  .shoppingUndo { bottom: calc(92px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); }
+  .ingredientHeading { flex-wrap: wrap; gap: 12px; }
+  .ingredientTransfer { padding: 14px; }
+  .cookingActive .buttonGroup > * { flex: 1 1 110px; text-align: center; }
+  .editDialog .buttonGroup > * { flex: 1 1 120px; }
+}
+
+.editDialog::backdrop { background: #16231db3; }
+.editDialog { border: 1px solid #d5dccb; margin: auto; }
+.editDialog form > label { display: block; margin: 18px 0; }

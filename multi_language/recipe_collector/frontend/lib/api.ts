@@ -1,4 +1,4 @@
-import { getToken, removeToken } from "./auth";
+import { removeToken } from "./auth";
 
 export type Recipe = {
   id: number;
@@ -30,8 +30,7 @@ export type RecipeDraft = {
   notes?: string | null;
 };
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+const API_BASE_URL = "/api/backend";
 
 export type ShoppingItem = {
   id: number;
@@ -71,7 +70,7 @@ export async function setShoppingItemCompleted(id: number, completed: boolean): 
 
 export class AuthSessionExpiredError extends Error {
   constructor() {
-    super("Your admin login has expired. Please log in again.");
+    super("Deine Anmeldung ist abgelaufen. Bitte erneut anmelden.");
     this.name = "AuthSessionExpiredError";
   }
 }
@@ -82,7 +81,10 @@ async function getErrorMessage(
 ): Promise<string> {
   const errorData = await response.json().catch(() => null);
 
-  if (typeof errorData?.detail === "string") return errorData.detail;
+  if (typeof errorData?.detail === "string") {
+    const translations: Record<string, string> = { "Wrong password": "Das Passwort stimmt nicht.", "Too many login attempts. Please try again later.": "Zu viele Anmeldeversuche. Bitte warte 15 Minuten.", "Missing authorization header": "Bitte zuerst anmelden.", "Token expired": "Deine Anmeldung ist abgelaufen.", "Invalid token": "Bitte erneut anmelden." };
+    return translations[errorData.detail] || errorData.detail;
+  }
   if (Array.isArray(errorData?.detail)) {
     return errorData.detail.map((issue: { loc?: (string | number)[]; msg?: string }) =>
       `${issue.loc?.slice(1).join(".") || "Recipe"}: ${issue.msg || "Invalid value"}`
@@ -96,38 +98,21 @@ function throwIfAuthFailed(response: Response, message: string): void {
     return;
   }
 
-  if (
-    message === "Token expired" ||
-    message === "Invalid token" ||
-    message === "Missing authorization header"
-  ) {
+  {
     removeToken();
     throw new AuthSessionExpiredError();
   }
 }
 
-function getAuthHeaders(): HeadersInit {
-  const token = getToken();
+function getAuthHeaders(): HeadersInit { return { "Content-Type": "application/json" }; }
 
-  if (!token) {
-    return {
-      "Content-Type": "application/json",
-    };
-  }
-
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${token}`,
-  };
-}
-
-export async function loginAdmin(password: string): Promise<string> {
+export async function loginAdmin(password: string, remember = false): Promise<string> {
   const response = await fetch(`${API_BASE_URL}/auth/login`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ password }),
+    body: JSON.stringify({ password, remember }),
   });
 
   if (!response.ok) {
@@ -135,7 +120,7 @@ export async function loginAdmin(password: string): Promise<string> {
   }
 
   const data = await response.json();
-  return data.token;
+  return String(data.expires_at);
 }
 
 export async function scrapeRecipe(url: string): Promise<RecipeDraft> {
@@ -278,17 +263,7 @@ export type RecipeImage = {
   created_at: string;
 };
 
-function getAuthOnlyHeaders(): HeadersInit {
-  const token = getToken();
-
-  if (!token) {
-    return {};
-  }
-
-  return {
-    Authorization: `Bearer ${token}`,
-  };
-}
+function getAuthOnlyHeaders(): HeadersInit { return {}; }
 
 export async function getRecipeImages(recipeId: number): Promise<RecipeImage[]> {
   const response = await fetch(`${API_BASE_URL}/recipes/${recipeId}/images`, {

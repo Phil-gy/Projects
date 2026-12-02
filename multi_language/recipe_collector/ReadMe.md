@@ -1,17 +1,41 @@
-TODO
-- Kategorien/ Filter
-- Suchfunktion bei recipes
-- random recie als eiegen seite
-- Rating für jedes Rezept
+# Rabeas Rezepte
 
+Eine private Rezeptsammlung für Rabea und Philipp: Rezepte importieren, gemeinsam einkaufen und unterwegs kochen.
 
+[Webseite](https://www.rabeasrezepte.de) · [Deployment und Betrieb](DEPLOYMENT.md)
 
-DONE 
-- Das Rezept was angezeogt wird zu eins von den richtigern rezept ändern        CHECK
-- Admin rechte hinzufügen CHECK
-- Random Rezept Knopf hinzufugen   CHECK 
-- Das man Bilder einfügen kann     CHECK
-- Ben bild hinzufügen               check 
- - Eigene Rezepte hinzufügen    CHECK
-- Calling cards anpassen dass sie Sinn ergeben und nicht so chatgpt esque sind      check
-- Portionsrechnr !!!!!! CHECK
+- **Rezepte sammeln:** URL-Import, gespeicherte HTML-Seiten, eingefügter Rezepttext und manuelle Eingabe. Importentwürfe lassen sich prüfen und bearbeiten. Bestehende Quell-URLs werden erkannt.
+- **Kochen:** Portionsrechner, Zutaten-Checkliste und Kochmodus mit gespeichertem Fortschritt und optionaler Bildschirmsperren-Verhinderung. Favoriten, Zeitfilter, zuletzt gekochte Gerichte und persönliche Notizen.
+- **Einkaufen:** Gewünschte Rezeptzutaten mit angepassten Mengen übernehmen; gemeinsame Liste mit Illustrationen, Bearbeitung und Ein-Tipp-Abhaken. Dauerhafte Offline-Warteschlange und idempotente Synchronisierung.
+- **Mobile Oberfläche:** Deutsche Bedienung, große Touchflächen und untere Navigation. Produktillustrationen sind lokal gespeicherte Twemoji-Grafiken mit Attribution, keine KI-Bilder.
+- **Anmeldung:** HttpOnly-Cookie, serverseitig widerrufbare Sitzungen, optionale 30-Tage-Anmeldung, Origin-Prüfung und persistente Anmelderatenbegrenzung. Öffentliches Lesen der Rezepte; geschützte Schreibzugriffe und Einkaufsliste.
+- **Datensicherung:** JSON-Export und transaktionale Wiederherstellung in eine leere Datenbank. Bilddateien separat sichern.
+
+## Technik
+
+Next.js 16 / React / TypeScript als Frontend, FastAPI / SQLModel als Backend, PostgreSQL in Produktion und Cloudinary für hochgeladene Rezeptbilder. Der Next.js-Server vermittelt authentifizierte API-Aufrufe, damit Browser keine lesbaren Sitzungs-Tokens speichern müssen. Backend-Importe beschränken Größe, Laufzeit, Redirects und erreichbare öffentliche Adressen.
+
+Die Einkaufsliste wird zwischen Geräten synchronisiert. Favoriten, Notizen, Entwürfe und Kochfortschritt bleiben im jeweiligen Browser. Mengen werden nur für passende Produktnamen und kompatible Einheiten addiert; Bild-Aliasse allein führen nie zum Zusammenlegen verschiedener Lebensmittel.
+
+## Lokal starten und prüfen
+
+Python mindestens 3.11.5, empfohlen 3.13; Node 22. Umgebungsbeispiele kopieren und eigene sichere Werte setzen. Keine echten `.env`-Dateien committen.
+
+```bash
+cd backend
+python -m pip install -r requirements-dev.txt
+python -m unittest discover -s tests -v
+uvicorn app.main:app --reload
+```
+
+In einem zweiten Terminal:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+# Tests, Typprüfung und Produktionsbuild:
+npm run build
+```
+
+`API_BASE_URL` zeigt auf das Backend. Die genaue Railway-Konfiguration, Backup-Befehle, Grenzen der Offline-Nutzung und Aktivierung des vorbereiteten GitHub-Workflows stehen in [DEPLOYMENT.md](DEPLOYMENT.md).

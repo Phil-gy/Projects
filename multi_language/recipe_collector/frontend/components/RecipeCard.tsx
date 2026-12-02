@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Recipe } from "@/lib/api";
-import { recipeCategory, isInstagramSource } from "@/lib/recipe-browse.mjs";
+import { categoryLabel, recipeCategory, isInstagramSource } from "@/lib/recipe-browse.mjs";
 
 export default function RecipeCard({ recipe }: { recipe: Recipe }) {
   const [failedImage, setFailedImage] = useState<string | null>(null);
@@ -15,16 +15,16 @@ export default function RecipeCard({ recipe }: { recipe: Recipe }) {
           <img src={recipe.image_url} alt="" loading="lazy" decoding="async" width={600} height={400}
             onError={() => setFailedImage(recipe.image_url ?? null)}
             className={isInstagramSource(recipe.source_url) ? "recipeImage instagramRecipeCardImage" : "recipeImage"} />
-        ) : <div className="recipeCardPlaceholder" aria-hidden="true"><span>Made to enjoy</span></div>}
+        ) : <div className="recipeCardPlaceholder" aria-hidden="true"><span>Mit Liebe gekocht</span></div>}
         <div className="recipeCardContent">
           <div className="recipeCardTopline">
-            <span className="recipeCategory">{category || "Recipe"}</span>
+            <span className="recipeCategory">{categoryLabel(category || "Recipe")}</span>
             {recipe.rating != null && <span className="recipeRating"><span aria-hidden="true">★ </span>{recipe.rating}/10</span>}
           </div>
           <h2>{recipe.title}</h2>
           <div className="recipeCardFooter">
-            <span>{recipe.total_time != null ? `${recipe.total_time} min` : "Time not listed"}</span>
-            <span aria-hidden="true">View recipe →</span>
+            <span>{recipe.total_time != null ? `${recipe.total_time} min` : "Keine Zeitangabe"}</span>
+            <span aria-hidden="true">Rezept ansehen →</span>
           </div>
         </div>
       </Link>

@@ -51,14 +51,14 @@ class ShoppingTests(unittest.TestCase):
         self.assertFalse(self.client.patch(f"/shopping-items/{item['id']}", json={"completed": False}).json()["completed"])
         self.assertEqual(self.client.get("/shopping-items").json()[0]["quantity"], "2 litres")
 
-    def test_readding_bought_product_reuses_record_and_preserves_amount(self):
+    def test_readding_bought_product_reuses_record_and_clears_old_amount(self):
         with Session(self.engine) as session:
             first = add_item(session, ShoppingItemCreate(name="  Milk  ", quantity="1 litre", icon_key="milk"))
             original_id = first.id
             set_completed(session, original_id, True)
             second = add_item(session, ShoppingItemCreate(name="MILK"))
             self.assertEqual(second.id, original_id)
-            self.assertEqual(second.quantity, "1 litre")
+            self.assertEqual(second.quantity, "")
             self.assertEqual(second.icon_key, "milk")
             self.assertFalse(second.completed)
             self.assertEqual(len(list_items(session)), 1)
@@ -69,6 +69,15 @@ class ShoppingTests(unittest.TestCase):
         for _ in range(2):
             self.assertTrue(self.client.patch(f"/shopping-items/{item['id']}", json={"completed": True}).json()["completed"])
         self.assertEqual(self.client.patch("/shopping-items/999", json={"completed": True}).status_code, 404)
+
+    def test_catalogue_readd_keeps_needed_amount_and_deduplicates_exact_synonyms(self):
+        with Session(self.engine) as session:
+            first = add_item(session, ShoppingItemCreate(name="Milk", quantity="1 l"))
+            second = add_item(session, ShoppingItemCreate(name="Milch"))
+            self.assertEqual(first.id, second.id)
+            self.assertEqual(second.quantity, "1 l")
+            other = add_item(session, ShoppingItemCreate(name="Hafermilch", quantity="1 l"))
+            self.assertNotEqual(other.id, second.id)
 
     def test_invalid_names_and_asset_paths_rejected(self):
         for values in [dict(name=" "), dict(name="x" * 121), dict(name="x", icon_key="../../x"), dict(name="x", quantity="x" * 81), dict(name="\ufb03" * 120), dict(name="bad\x00name")]:

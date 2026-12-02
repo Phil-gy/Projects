@@ -73,6 +73,8 @@ service-account*.json
 *.dump
 *.backup
 backups/
+rabeas-rezepte-*.json
+recipes-????-??-??.json
 dumps/
 uploads/
 *.log
