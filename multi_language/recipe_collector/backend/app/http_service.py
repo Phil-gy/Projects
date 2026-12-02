@@ -37,7 +37,9 @@ def public_target(url: str) -> tuple[str, str, int, str]:
         raise ValueError("The recipe website could not be resolved.") from error
     if not addresses or any(not ipaddress.ip_address(address).is_global for address in addresses):
         raise ValueError("Local and private network addresses are not allowed.")
-    return parsed.scheme, hostname, port, addresses[0]
+    # Validate ALL addresses first, then prefer IPv4 on hosts without IPv6 egress.
+    address = next((address for address in addresses if ipaddress.ip_address(address).version == 4), addresses[0])
+    return parsed.scheme, hostname, port, address
 
 
 def fetch_html(url: str, *, deadline: float | None = None) -> str:

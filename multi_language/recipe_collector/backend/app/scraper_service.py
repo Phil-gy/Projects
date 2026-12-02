@@ -3,7 +3,8 @@ import logging
 import time
 
 from app.unit_service import add_unit_conversion_suggestions
-from app.http_service import fetch_html, WebsiteHTTPError
+from app.http_service import WebsiteHTTPError
+from app.import_http_service import fetch_import_html as fetch_html
 from app.import_sources import chefkoch_print_url
 from app.chefkoch_service import scrape_chefkoch_print
 from app.instagram_service import is_instagram_url, scrape_instagram_recipe_from_url
@@ -63,7 +64,10 @@ def scrape_recipe_from_url(url: str) -> dict:
 
 def scrape_recipe_from_html(html: str, url: str) -> dict:
     """Use the same extraction for downloads and user-supplied saved pages; never execute HTML."""
-    parsers = [scrape_with_recipe_scrapers, scrape_with_json_ld]
+    if is_instagram_url(url):
+        from app.instagram_service import scrape_instagram_recipe
+        return RecipeDraft.model_validate(add_unit_conversion_suggestions(scrape_instagram_recipe(html, url))).model_dump()
+    parsers = [scrape_with_json_ld, scrape_with_recipe_scrapers]
     if chefkoch_print_url(url):
         parsers.append(scrape_chefkoch_print)
     partial = None

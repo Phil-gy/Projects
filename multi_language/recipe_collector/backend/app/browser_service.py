@@ -51,7 +51,11 @@ def fetch_rendered_html(url):
             # Diagnostics may contain visited URLs; do not persist them or expose them in responses.
             reason = {2: "Playwright/Chromium is not installed", 6: "The host does not support Chromium sandboxing"}.get(process.returncode, "Page load or extraction failed")
             logger.warning("Browser import unavailable: %s (worker exit %s)", reason, process.returncode)
-            raise ValueError("The browser could not load this recipe either. Try pasting the recipe text or importing a saved HTML page.")
+            message = {
+                2: "Browser import is unavailable because Playwright/Chromium is missing on this server. Rebuild the backend using its Dockerfile, then try again.",
+                6: "The server could not start Chromium with its sandbox. Check the backend hosting configuration; HTTP imports are still available.",
+            }.get(process.returncode, "The browser could not load this recipe either. The website may require a login or block this server. Try pasting the recipe text or importing a saved HTML page.")
+            raise ValueError(message)
         if not content or len(content) > MAX_BYTES:
             raise ValueError("The browser returned an empty or oversized recipe page.")
         return content.decode("utf-8")

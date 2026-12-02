@@ -1,0 +1,46 @@
+/* Opt-in theme: every existing light-mode colour stays in its original stylesheet. */
+.accountNav .themeToggle { display: inline-grid; place-items: center; flex-shrink: 0; width: 44px; min-height: 44px; padding: 0; border: 1px solid #dcded5; border-radius: 50%; color: #485548; background: transparent; text-decoration: none; }
+.themeToggle:hover { background: #e9eee4; }
+html[data-theme="dark"] { color-scheme: dark; --night-bg: #111615; --night-panel: #1b2220; --night-raised: #252e2a; --night-border: #39443d; --night-text: #ecede8; --night-muted: #b1b9b1; --night-accent: #f0aa7e; --night-green: #caddbd; }
+html[data-theme="dark"] body { background: var(--night-bg); color: var(--night-text); }
+html[data-theme="dark"] :is(.appPage, .page, .shoppingPage) { background: var(--night-bg); color: var(--night-text); }
+html[data-theme="dark"] :is(h1, h2, h3, .brandLink, .sourceLink, .openRecipeHint, .formLabel, .recipeCard h2, .scaledIngredientBox li) { color: var(--night-text); }
+html[data-theme="dark"] :is(.navLinks, .collectionToolbar, .featureCard, .previewCard, .recipeCard, .recipeDetailCard, .loginPanel, .addRecipeCard, .recipeFilters, .emptyRecipesBox, .shoppingSignIn, .pantryFinder, .editDialog, .shoppingAddForm, .catalogTile) { background: var(--night-panel); border-color: var(--night-border); box-shadow: 0 8px 24px #0000001a; }
+html[data-theme="dark"] :is(.ingredientBox, .stepsBox, .recipeDetailSection, .portionCalculator, .ingredientTransfer, .pantryMatch, .shoppingEmpty, .scaledIngredientBox, .convertedIngredientList) { background: #202923; border-color: var(--night-border); }
+html[data-theme="dark"] :is(.subtitle, .panelText, .featureCard p, .tipCard p, .recipePreviewLists ul, .recipePreviewLists ol, .emptyState p, .emptyRecipesBox p, .recipeDetailSection p, .recipeDetailSection ul, .recipeDetailSection ol, .recipeCard li, .recipeCardFooter, .filterResultInfo, .portionCalculatorText, .originalPortions, .ingredientOriginal, .ingredientHeading > span, .pantryFinder p, .pantryMatch p, .shoppingHeader > div > p:last-child, .shoppingListHeading > span, .shoppingGroup h3, .shoppingBought summary, .shoppingBought > p, .catalogHint, .shoppingEmpty p, .shoppingFooter, .shoppingLoading, .shoppingSignIn p, .tileQuantity, .syncStatus) { color: var(--night-muted); }
+html[data-theme="dark"] :is(.eyebrow, .smallLabel, .recipeCategory, .recipePreviewLists p, .unitSuggestionLabel, .unitWarningList, .scaledIngredientBox p, .backToRecipes, .clearFiltersButton, .recipeCardFooter span:last-child, .recipeJumpLinks a) { color: var(--night-accent); }
+html[data-theme="dark"] .eyebrow { background: transparent; }
+html[data-theme="dark"] :is(.textInput, .textArea, .selectInput, .shoppingAddBottom input, .servingStepper input) { background: #151c18; border-color: #48534b; color: var(--night-text); }
+html[data-theme="dark"] :is(input, textarea)::placeholder { color: #9da69e; opacity: 1; }
+html[data-theme="dark"] :is(input, textarea, select) { accent-color: #a6c6a4; }
+html[data-theme="dark"] .shoppingNameField input { color: var(--night-text); }
+html[data-theme="dark"] :is(.secondaryButton, .filterToggle, .servingStepper, .recipeJumpLinks a, .galleryArrow, .shoppingCategories button, .themeToggle) { color: var(--night-text); background: var(--night-raised); border-color: var(--night-border); }
+html[data-theme="dark"] :is(.primaryButton, .imageUploadLabel, .shoppingButton, .shoppingAddBottom button) { color: #142112; background: var(--night-green); border-color: #718b69; box-shadow: none; }
+html[data-theme="dark"] :is(.saveButton, .saveButtonInline) { background: #397750; color: white; box-shadow: none; }
+html[data-theme="dark"] .randomButton { background: #93482d; color: #fff7f0; box-shadow: none; }
+html[data-theme="dark"] :is(.dangerButton, .deleteButton) { background: #8c3235; color: #fff3f1; box-shadow: none; }
+html[data-theme="dark"] :is(.servingStepper button, .timeBadge, .recipeCardMeta span, .recipeDetailMeta span, .bottomNav a[aria-current="page"], .catalogTile.onList) { color: #d3e2cb; background: #2e3c31; border-color: #53664e; }
+html[data-theme="dark"] :is(.navLinks a, .bottomNav a) { color: var(--night-muted); }
+html[data-theme="dark"] :is(.navLinks a:hover, .navLinks a[aria-current="page"], .themeToggle:hover) { color: var(--night-text); background: #303c32; }
+html[data-theme="dark"] .bottomNav { background: #1b2220f5; border-color: var(--night-border); }
+html[data-theme="dark"] .searchSymbol { color: var(--night-accent); }
+html[data-theme="dark"] :is(.recipeCardPlaceholder, .recipeImagePlaceholder, .homeRecipePlaceholder, .emptyIcon) { background: #29312a; color: #c3cdbd; }
+html[data-theme="dark"] .recipeSkeleton { background: linear-gradient(#29312a 65%, #1b2220 65%); border-color: var(--night-border); }
+html[data-theme="dark"] :is(.unitSuggestionBox, .savedPageImport, .mergeChoice) { background: #342d21; border-color: #655039; }
+html[data-theme="dark"] .savedPageImport p { color: #d3c7b5; }
+html[data-theme="dark"] .ingredientChecklist li { border-color: var(--night-border); }
+html[data-theme="dark"] .ingredientChecked span { color: #9aab98; }
+html[data-theme="dark"] .ingredientReview { border-color: #4a574a; }
+html[data-theme="dark"] .recipeRating { color: #e5c779; }
+html[data-theme="dark"] :is(.shoppingTile, .neededTile) { background: #28362a; color: #e3eddd; border-color: #455640; }
+html[data-theme="dark"] .catalogTile { background: var(--night-panel); }
+html[data-theme="dark"] .boughtTile { background: #202622; border-color: #38413a; color: #a8b5a3; }
+html[data-theme="dark"] :is(.shoppingTile:hover, .catalogTile:hover) { background: #354631; }
+html[data-theme="dark"] :is(.shoppingTitleDot, .shoppingNameField > span, .shoppingHeader .eyebrow, .catalogHeading, .tileEdit, .tileAction) { color: #b3c99e; }
+html[data-theme="dark"] .shoppingTotal { border-color: #53664e; color: #d0dfc2; }
+html[data-theme="dark"] .shoppingBought summary small { background: #2e3c31; }
+html[data-theme="dark"] :is(.shoppingError, .importError) { background: #3c2622; color: #ffbead; border-color: #855b4f; }
+html[data-theme="dark"] .shoppingUndo { background: #344a33; color: white; border: 1px solid #64815a; }
+html[data-theme="dark"] .editDialog::backdrop { background: #000a; }
+html[data-theme="dark"] :is(button, a, input, textarea, select, summary):focus-visible { outline-color: #f0aa7e; }
+html[data-theme="dark"] ::selection { background: #526a45; color: white; }

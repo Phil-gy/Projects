@@ -54,10 +54,10 @@ def find_recipe_data(data: Any) -> dict | None:
 
 def is_recipe_type(data_type: Any) -> bool:
     if isinstance(data_type, str):
-        return data_type.lower() == "recipe"
+        return bool(re.search(r"(?:^|[/#])recipe$", data_type, re.I))
 
     if isinstance(data_type, list):
-        return any(str(item).lower() == "recipe" for item in data_type)
+        return any(is_recipe_type(item) for item in data_type)
 
     return False
 
@@ -73,6 +73,8 @@ def parse_json_ld_recipe(recipe_data: dict, url: str) -> dict:
     instructions = extract_instructions(recipe_data.get("recipeInstructions"))
 
     servings = recipe_data.get("recipeYield")
+    if isinstance(servings, (int, float)):
+        servings = str(servings)
     if isinstance(servings, list):
         servings = ", ".join(str(item) for item in servings)
 
@@ -139,7 +141,9 @@ def extract_instructions(instruction_data: Any) -> list[str]:
                 instructions.append(clean_text(item))
 
             elif isinstance(item, dict):
-                item_type = item.get("@type")
+                raw_type = item.get("@type")
+                types = raw_type if isinstance(raw_type, list) else [raw_type]
+                item_type = next((str(value).rsplit("/", 1)[-1].rsplit("#", 1)[-1] for value in types if str(value).rsplit("/", 1)[-1].rsplit("#", 1)[-1] in {"HowToStep", "HowToSection"}), raw_type)
 
                 if item_type == "HowToStep":
                     text = item.get("text") or item.get("name")

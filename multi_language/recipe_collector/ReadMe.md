@@ -52,3 +52,14 @@ On Recipes, **Cook with what you have** accepts comma- or newline-separated Germ
 Recipe responses include derived `structured_ingredients` (amount, unit, product, preparation, original and confidence). Stored recipe ingredient text is preserved. The shopping transfer preview allows corrections and scales the amount to the selected portions. Uncertain or edited products require an explicit opt-in before merging. Incompatible units remain separate even after confirmation. Original lines and preparation notes are available in the shopping item editor. Preview edits and selections survive a login round trip on the same device.
 
 Shopping sync serializes writes and saves each change together with its operation acknowledgement in one transaction. Retrying an acknowledged operation does not apply its quantities twice. Startup migrations add shopping provenance/review columns without rewriting recipes or removing existing list entries. Deploy the backend before the frontend so the new matching endpoint and metadata are available.
+
+
+### Appearance and import troubleshooting
+
+The sun/moon control in the top navigation switches between Light and Dark mode. Light remains the default and retains the original palette. The selection is stored on the current device and applied before page content appears. Recipe photos and grocery illustrations retain their original colours.
+
+Recipe imports now try a bounded, browser-compatible HTTP transport after ordinary connection errors or HTTP 403 responses, before the existing Chromium fallback. Install the updated backend requirements (`curl_cffi` is included). DNS pinning, certificate checks, public-only destinations, per-redirect validation, response limits and the Chromium sandbox remain enabled. HTTP 401 and 429 stop further attempts.
+
+Instagram post and reel links are normalized for downloading, including links containing an account name or share parameters. Normal HTML, the captioned embed and the browser fallback are tried; partial captions no longer end the search prematurely. Caption extraction supports embedded JSON and German social metadata, and saved Instagram HTML uses the same parser. The importer reads public captions; it does not transcribe videos or sign into Instagram.
+
+Use the updated backend Dockerfile on Railway so Chromium and its native dependencies are installed. Browser errors now distinguish a missing installation, an unsupported sandbox and a page load/extraction failure. A successful visit in your own browser does not guarantee that the same site accepts the Railway server IP. Test the supplied Instagram reel and Chefkoch recipe after deploying the backend; local parser tests cannot establish production IP access.

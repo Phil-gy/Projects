@@ -1,75 +1,87 @@
 import json
 import re
+import time
 from html import unescape
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
-from app.http_service import fetch_html
+from app.http_service import WebsiteHTTPError
+from app.import_http_service import fetch_import_html as fetch_html
+from app.browser_service import browser_import_enabled, fetch_rendered_html
 from app.text_service import clean_text
 from app.unit_service import add_unit_conversion_suggestions
 
 
 def is_instagram_url(url: str) -> bool:
-    hostname = urlparse(url).netloc.lower()
+    hostname = (urlparse(url).hostname or "").lower()
     return hostname == "instagram.com" or hostname.endswith(".instagram.com")
 
 
+def instagram_post_url(url: str) -> str:
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"} or not is_instagram_url(url) or parsed.username or parsed.password or parsed.port not in {None, 80, 443}:
+        raise ValueError("Please enter a public Instagram post or reel URL.")
+    match = re.fullmatch(r"/(?:[\w.]+/)?(p|reel|reels|tv)/([A-Za-z0-9_-]+)/?", parsed.path)
+    if not match:
+        raise ValueError("Please enter an Instagram post or reel link, not a profile link.")
+    kind = "reel" if match[1] == "reels" else match[1]
+    return f"https://www.instagram.com/{kind}/{match[2]}/"
+
+
+def recipe_quality(recipe):
+    return (bool(recipe["ingredients"]) + bool(recipe["instructions"]), len(recipe["ingredients"]) + len(recipe["instructions"]))
+
+
 def scrape_instagram_recipe_from_url(url: str) -> dict:
-    errors = []
-
-    try:
-        html = fetch_html(url)
-        return scrape_instagram_recipe(html, url)
-    except Exception as error:
-        errors.append(str(error))
-        print("Instagram page scrape failed:", error)
-
-    embed_url = build_instagram_embed_url(url)
-
-    if embed_url:
+    canonical = instagram_post_url(url)
+    deadline = time.monotonic() + 18
+    partial = None
+    last_error = None
+    for candidate in [canonical, build_instagram_embed_url(canonical)]:
         try:
-            html = fetch_html(embed_url)
-            return scrape_instagram_recipe(html, url)
-        except Exception as error:
-            errors.append(str(error))
-            print("Instagram embed scrape failed:", error)
-
-    error_details = " ".join(errors)
-
-    if "did not expose a public caption" in error_details:
-        raise ValueError(
-            "Instagram did not expose the caption to the scraper. "
-            "This can happen when Instagram serves a login page, blocks automated requests, "
-            "or the post is not fully public. Please paste the recipe text manually for this post."
-        )
-
-    raise ValueError(
-        "This Instagram post could not be imported automatically. "
-        "Instagram may be blocking the request or the caption may not contain clear recipe text. "
-        "Please paste the recipe text manually for this post."
-    )
+            html = fetch_html(candidate, deadline=min(deadline, time.monotonic() + 9))
+            recipe = scrape_instagram_recipe(html, url)
+            if recipe["ingredients"] and recipe["instructions"]:
+                return recipe
+            if partial is None or recipe_quality(recipe) > recipe_quality(partial):
+                partial = recipe
+        except WebsiteHTTPError as error:
+            if error.status_code in {401, 429}:
+                raise
+            last_error = error
+        except ValueError as error:
+            last_error = error
+    if browser_import_enabled():
+        try:
+            recipe = scrape_instagram_recipe(fetch_rendered_html(canonical), url)
+            if recipe["ingredients"] and recipe["instructions"]:
+                return recipe
+            if partial is None or recipe_quality(recipe) > recipe_quality(partial):
+                partial = recipe
+        except WebsiteHTTPError as error:
+            if error.status_code in {401, 429}:
+                raise
+            last_error = error
+        except ValueError as error:
+            last_error = error
+    if partial is not None:
+        return partial
+    if last_error is not None:
+        raise ValueError(f"Instagram import failed: {last_error}") from None
+    raise ValueError("Instagram did not expose a public recipe caption. Paste the caption text to import it.")
 
 
 def build_instagram_embed_url(url: str) -> str | None:
-    parsed_url = urlparse(url)
-    path_parts = [part for part in parsed_url.path.split("/") if part]
-
-    if len(path_parts) < 2:
+    try:
+        return instagram_post_url(url) + "embed/captioned/"
+    except ValueError:
         return None
-
-    post_type = path_parts[0]
-    shortcode = path_parts[1]
-
-    if post_type not in {"p", "reel", "tv"}:
-        return None
-
-    return f"https://www.instagram.com/{post_type}/{shortcode}/embed/captioned/"
 
 
 def scrape_instagram_recipe(html: str, url: str) -> dict:
     soup = BeautifulSoup(html, "html.parser")
 
-    caption = extract_instagram_caption(soup, html)
+    caption = extract_instagram_caption(soup, html, url)
 
     if not caption:
         raise ValueError(
@@ -102,17 +114,14 @@ def scrape_instagram_recipe(html: str, url: str) -> dict:
     }
 
 
-def extract_instagram_caption(soup: BeautifulSoup, html: str) -> str:
+def extract_instagram_caption(soup: BeautifulSoup, html: str, url: str = "") -> str:
     caption_candidates = []
+
+    for caption_node in soup.select(".Caption, [data-testid=post-caption]"):
+        caption_candidates.append(caption_node.get_text("\n", strip=True))
 
     for blockquote in soup.find_all("blockquote"):
         text = blockquote.get_text("\n", strip=True)
-
-        if text:
-            caption_candidates.append(text)
-
-    for article in soup.find_all("article"):
-        text = article.get_text("\n", strip=True)
 
         if text:
             caption_candidates.append(text)
@@ -129,30 +138,71 @@ def extract_instagram_caption(soup: BeautifulSoup, html: str) -> str:
         if content:
             caption_candidates.append(content)
 
-    caption_candidates.extend(extract_instagram_caption_from_scripts(html))
+    caption_candidates.extend(extract_instagram_caption_from_scripts(html, url))
 
-    for candidate in caption_candidates:
-        caption = clean_instagram_caption(candidate)
-
-        if caption and looks_like_recipe_caption(caption):
-            return caption
-
-    for candidate in caption_candidates:
-        caption = clean_instagram_caption(candidate)
-
-        if caption:
-            return caption
-
-    return ""
+    if not any(looks_like_recipe_caption(candidate) for candidate in caption_candidates):
+        caption_candidates.extend(article.get_text("\n", strip=True) for article in soup.find_all("article"))
+    candidates = [clean_instagram_caption(candidate) for candidate in caption_candidates]
+    candidates = [caption for caption in candidates if caption and looks_like_recipe_caption(caption)]
+    if not candidates:
+        return ""
+    # Full recipe captions outrank truncated social meta descriptions.
+    def quality(caption):
+        ingredients, instructions, _ = parse_instagram_recipe_caption(caption, "")
+        return (bool(ingredients) + bool(instructions), len(ingredients) + len(instructions), len(caption))
+    return max(candidates, key=quality)
 
 
-def extract_instagram_caption_from_scripts(html: str) -> list[str]:
+def extract_instagram_caption_from_scripts(html: str, url: str = "") -> list[str]:
     captions = []
+    known_post = False
+    shortcode = None
+    if url:
+        try:
+            shortcode = instagram_post_url(url).strip("/").split("/")[-1]
+        except ValueError:
+            pass
+
+    def collect(value):
+        nonlocal known_post
+        if isinstance(value, dict):
+            code = value.get("shortcode") or value.get("code")
+            if isinstance(code, str) and ("caption" in value or "edge_media_to_caption" in value):
+                known_post = True
+                if shortcode and code != shortcode:
+                    return
+            caption = value.get("caption")
+            if isinstance(caption, dict):
+                caption = caption.get("text")
+            if isinstance(caption, str) and looks_like_recipe_caption(caption):
+                captions.append(caption)
+            edges = value.get("edge_media_to_caption", {}).get("edges", []) if isinstance(value.get("edge_media_to_caption"), dict) else []
+            for edge in edges:
+                node = edge.get("node") if isinstance(edge, dict) else None
+                text = node.get("text", "") if isinstance(node, dict) else ""
+                if isinstance(text, str) and looks_like_recipe_caption(text):
+                    captions.append(text)
+            for child in value.values():
+                if isinstance(child, (dict, list)):
+                    collect(child)
+        elif isinstance(value, list):
+            for child in value:
+                collect(child)
+
+    for script in BeautifulSoup(html, "html.parser").find_all("script"):
+        text = script.string or ""
+        if text.lstrip().startswith(("{", "[")):
+            try:
+                collect(json.loads(text))
+            except (ValueError, RecursionError):
+                continue
+    if captions or known_post:
+        return captions
 
     patterns = [
         r'"edge_media_to_caption"\s*:\s*\{\s*"edges"\s*:\s*\[\s*\{\s*"node"\s*:\s*\{\s*"text"\s*:\s*"((?:\\.|[^"\\])*)"',
         r'"caption"\s*:\s*\{\s*"text"\s*:\s*"((?:\\.|[^"\\])*)"',
-        r'"text"\s*:\s*"((?:\\.|[^"\\])*)"',
+        r'"caption"\s*:\s*"((?:\\.|[^"\\])*)"',
     ]
 
     for pattern in patterns:
@@ -322,8 +372,8 @@ def clean_instagram_caption(text: str) -> str:
     text = text.replace("<br>", "\n")
     text = text.replace("<br/>", "\n")
     text = re.sub(r"^\s*[\d.,]+\s*[KMB]?\s+likes,\s*[\d.,]+\s*[KMB]?\s+comments\s*-\s*", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"^.+?\s+on Instagram:\s*", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"^[\w.]+(?:\s+on\s+[^:\n]+)?:\s*", "", text)
+    text = re.sub(r"^.+?\s+(?:on|auf) Instagram:\s*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^[\w.]+(?:\s+(?:on|am)\s+[^:\n]+)?:\s*", "", text)
     text = text.strip()
 
     if len(text) >= 2 and text[0] in {"'", '"'} and text[-1] == text[0]:
@@ -334,7 +384,7 @@ def clean_instagram_caption(text: str) -> str:
 
 def clean_instagram_title(text: str) -> str:
     text = clean_text(text)
-    text = re.sub(r"^.+?\s+on Instagram:\s*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^.+?\s+(?:on|auf) Instagram:\s*", "", text, flags=re.IGNORECASE)
     text = text.strip(" \"'")
     text = re.sub(r"\s*[-|]\s*Instagram\s*$", "", text, flags=re.IGNORECASE)
     text = remove_trailing_social_text(text)
@@ -514,6 +564,7 @@ def normalize_multiline_text(text: str) -> str:
 def normalize_caption_heading(line: str) -> str:
     line = clean_text(line)
     line = line.strip(":-\u2013\u2014\u2022* ")
+    line = re.sub(r"^[^\w]+|[^\w]+$", "", line)
     return line.lower()
 
 

@@ -5,6 +5,11 @@ from urllib.parse import urlsplit
 from app.browser_proxy import public_browser_proxy
 from app.http_service import MAX_BYTES, public_target, WebsiteHTTPError
 
+INSTAGRAM_READY = r"""() => {
+  const texts = [...document.querySelectorAll('meta[property="og:description"], meta[name="description"], .Caption, [data-testid="post-caption"]')].map(node => node.content || node.textContent || "");
+  return texts.some(text => /(?:zutaten|ingredients)/i.test(text) && /(?:zubereitung|instructions|method|preparation|directions)/i.test(text));
+}"""
+
 
 RECIPE_READY = r"""() => {
   const containsRecipe = (value) => {
@@ -27,6 +32,7 @@ def render_recipe_page(url):
     from playwright.sync_api import sync_playwright, TimeoutError as BrowserTimeout
 
     public_target(url)
+    instagram = (urlsplit(url).hostname or "").lower() in {"instagram.com", "www.instagram.com", "m.instagram.com"}
     with public_browser_proxy() as proxy, sync_playwright() as playwright:
         browser = playwright.chromium.launch(
             headless=True,
@@ -77,7 +83,7 @@ def render_recipe_page(url):
                 raise WebsiteHTTPError(response.status)
             try:
                 # Wait for dynamically inserted recipe data, not advertisements/network-idle.
-                page.wait_for_function(RECIPE_READY, timeout=6000)
+                page.wait_for_function(INSTAGRAM_READY if instagram else RECIPE_READY, timeout=6000)
             except BrowserTimeout:
                 pass
             public_target(page.url)
