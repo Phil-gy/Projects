@@ -1,67 +1,34 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import { Recipe } from "@/lib/api";
+import { recipeCategory, isInstagramSource } from "@/lib/recipe-browse.mjs";
 
-type RecipeCardProps = {
-  recipe: Recipe;
-};
-
-function isInstagramRecipe(recipe: Recipe): boolean {
-  return (
-    recipe.category?.toLowerCase() === "instagram" ||
-    recipe.source_url.toLowerCase().includes("instagram.com")
-  );
-}
-
-export default function RecipeCard({ recipe }: RecipeCardProps) {
+export default function RecipeCard({ recipe }: { recipe: Recipe }) {
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const category = recipeCategory(recipe.category);
   return (
     <article className="recipeCard">
       <Link href={`/recipes/${recipe.id}`} className="recipeCardClickableArea">
-        {recipe.image_url && (
-          <img
-            src={recipe.image_url}
-            alt={recipe.title}
-            className={
-              isInstagramRecipe(recipe)
-                ? "recipeImage instagramRecipeCardImage"
-                : "recipeImage"
-            }
-          />
-        )}
-
+        {recipe.image_url && failedImage !== recipe.image_url ? (
+          <img src={recipe.image_url} alt="" loading="lazy" decoding="async" width={600} height={400}
+            onError={() => setFailedImage(recipe.image_url ?? null)}
+            className={isInstagramSource(recipe.source_url) ? "recipeImage instagramRecipeCardImage" : "recipeImage"} />
+        ) : <div className="recipeCardPlaceholder" aria-hidden="true"><span>Made to enjoy</span></div>}
         <div className="recipeCardContent">
-          <div className="recipeDetailMeta">
-            {recipe.category && <span>{recipe.category}</span>}
-            {recipe.total_time && <span>{recipe.total_time} min</span>}
-            {recipe.servings && <span>{recipe.servings}</span>}
-
-            {recipe.rating !== null && recipe.rating !== undefined && (
-              <span>⭐ {recipe.rating}/10</span>
-            )}
+          <div className="recipeCardTopline">
+            <span className="recipeCategory">{category || "Recipe"}</span>
+            {recipe.rating != null && <span className="recipeRating"><span aria-hidden="true">★ </span>{recipe.rating}/10</span>}
           </div>
-
           <h2>{recipe.title}</h2>
-
-          <section>
-            <h3>Ingredients</h3>
-            <ul>
-              {recipe.ingredients.slice(0, 3).map((ingredient, index) => (
-                <li key={index}>{ingredient}</li>
-              ))}
-            </ul>
-          </section>
-
-          <section>
-            <h3>Steps</h3>
-            <ol>
-              {recipe.instructions.slice(0, 2).map((step, index) => (
-                <li key={index}>{step}</li>
-              ))}
-            </ol>
-          </section>
-
-          <p className="openRecipeHint">Open recipe details →</p>
+          <div className="recipeCardFooter">
+            <span>{recipe.total_time != null ? `${recipe.total_time} min` : "Time not listed"}</span>
+            <span aria-hidden="true">View recipe →</span>
+          </div>
         </div>
       </Link>
     </article>
   );
 }
+

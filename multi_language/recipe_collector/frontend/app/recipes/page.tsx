@@ -5,204 +5,134 @@ import Navigation from "@/components/Navigation";
 import { useEffect, useMemo, useState } from "react";
 import RecipeCard from "@/components/RecipeCard";
 import { getRecipes, Recipe } from "@/lib/api";
+import { isLoggedIn } from "@/lib/auth";
+import { recipeCategory, readRecipeFilters, writeRecipeFilters } from "@/lib/recipe-browse.mjs";
 
 type SortOption = "default" | "best-rated" | "lowest-rated";
 
 export default function RecipesPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [admin, setAdmin] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [sortOption, setSortOption] = useState<SortOption>("default");
+  const [filtersReady, setFiltersReady] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
-    async function loadRecipes() {
-      try {
-        const loadedRecipes = await getRecipes();
-        setRecipes(loadedRecipes);
-      } catch (error) {
-        console.error("Could not load recipes:", error);
-        alert("Recipes could not be loaded.");
-      } finally {
-        setLoading(false);
-      }
+    function restoreFilters() {
+      const filters = readRecipeFilters(window.location.search);
+      setSearchText(filters.query);
+      setSelectedCategory(filters.category);
+      setSortOption(filters.sort as SortOption);
+      setFiltersReady(true);
     }
-
-    loadRecipes();
+    restoreFilters();
+    setAdmin(isLoggedIn());
+    window.addEventListener("popstate", restoreFilters);
+    return () => window.removeEventListener("popstate", restoreFilters);
   }, []);
 
-  const categories = useMemo(() => {
-    const categorySet = new Set<string>();
+  useEffect(() => {
+    if (!filtersReady) return;
+    const search = writeRecipeFilters(window.location.search, { query: searchText, category: selectedCategory, sort: sortOption });
+    if (search !== window.location.search) {
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}${window.location.hash}`);
+    }
+  }, [searchText, selectedCategory, sortOption, filtersReady]);
 
-    recipes.forEach((recipe) => {
-      if (recipe.category && recipe.category.trim() !== "") {
-        categorySet.add(recipe.category.trim());
-      }
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(false);
+    getRecipes().then((items) => {
+      if (active) setRecipes(items);
+    }).catch(() => {
+      if (active) setError(true);
+    }).finally(() => {
+      if (active) setLoading(false);
     });
+    return () => { active = false; };
+  }, [retry]);
 
-    return ["All", ...Array.from(categorySet).sort()];
-  }, [recipes]);
+  const categories = useMemo(() => {
+    const values = new Set(recipes.map((recipe) => recipeCategory(recipe.category)).filter(Boolean));
+    if (selectedCategory !== "All") values.add(selectedCategory);
+    return ["All", ...Array.from(values).sort()];
+  }, [recipes, selectedCategory]);
 
   const filteredRecipes = useMemo(() => {
-    const normalizedSearch = searchText.trim().toLowerCase();
-
+    const query = searchText.trim().toLocaleLowerCase();
     const filtered = recipes.filter((recipe) => {
-      const matchesCategory =
-        selectedCategory === "All" ||
-        recipe.category?.trim() === selectedCategory;
-
-      const searchableText = [
-        recipe.title,
-        recipe.category,
-        recipe.notes,
-        recipe.servings,
-        recipe.ingredients.join(" "),
-        recipe.instructions.join(" "),
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-
-      const matchesSearch =
-        normalizedSearch === "" || searchableText.includes(normalizedSearch);
-
-      return matchesCategory && matchesSearch;
+      const category = recipeCategory(recipe.category);
+      const text = [recipe.title, category, recipe.category, recipe.notes, recipe.servings, ...recipe.ingredients, ...recipe.instructions].filter(Boolean).join(" ").toLocaleLowerCase();
+      return (selectedCategory === "All" || category === selectedCategory) && (!query || text.includes(query));
     });
-
-    const sorted = [...filtered];
-
-    if (sortOption === "best-rated") {
-      sorted.sort((a, b) => {
-        const ratingA = a.rating ?? -1;
-        const ratingB = b.rating ?? -1;
-
-        return ratingB - ratingA;
-      });
-    }
-
-    if (sortOption === "lowest-rated") {
-      sorted.sort((a, b) => {
-        const ratingA = a.rating ?? Number.POSITIVE_INFINITY;
-        const ratingB = b.rating ?? Number.POSITIVE_INFINITY;
-
-        return ratingA - ratingB;
-      });
-    }
-
-    return sorted;
+    if (sortOption === "best-rated") filtered.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+    if (sortOption === "lowest-rated") filtered.sort((a, b) => (a.rating ?? Infinity) - (b.rating ?? Infinity));
+    return filtered;
   }, [recipes, searchText, selectedCategory, sortOption]);
 
+  const activeFilters = Number(selectedCategory !== "All") + Number(sortOption !== "default");
+  const hasFilters = Boolean(searchText || activeFilters);
   function clearFilters() {
     setSearchText("");
     setSelectedCategory("All");
     setSortOption("default");
   }
 
-  if (loading) {
-    return (
-      <main className="appPage">
-        <Navigation />
-
-        <p>Loading recipes...</p>
-      </main>
-    );
-  }
-
   return (
-    <main className="appPage">
+    <main className="appPage collectionPage">
       <Navigation />
-
-      <section className="recipesHeader">
+      <header className="recipesHeader">
         <div>
-          <p className="eyebrow">Recipe Collection</p>
-          <h1>Saved recipes</h1>
-          <p className="subtitle">
-            Search your saved recipes, filter them by category, or sort them by
-            rating.
-          </p>
+          <p className="eyebrow">Rabea’s collection</p>
+          <h1>What sounds good?</h1>
+          <p className="subtitle">Your favourite recipes, all in one place.</p>
         </div>
+        {admin && <Link href="/add" className="secondaryButton collectionAdd">+ Add recipe</Link>}
+      </header>
 
-        <Link href="/add" className="primaryButton">
-          Add Recipe
-        </Link>
-      </section>
-
-      <section className="recipeFilters">
-        <div className="searchBox">
-          <label className="formLabel">Search recipes</label>
-          <input
-            value={searchText}
-            onChange={(event) => setSearchText(event.target.value)}
-            placeholder="Search by title, ingredient, category..."
-            className="textInput"
-          />
-        </div>
-
-        <div className="categoryFilterBox">
-          <label className="formLabel">Category</label>
-          <select
-            value={selectedCategory}
-            onChange={(event) => setSelectedCategory(event.target.value)}
-            className="selectInput"
-          >
-            {categories.map((category) => (
-              <option key={category} value={category}>
-                {category}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="sortFilterBox">
-          <label className="formLabel">Sort by</label>
-          <select
-            value={sortOption}
-            onChange={(event) =>
-              setSortOption(event.target.value as SortOption)
-            }
-            className="selectInput"
-          >
-            <option value="default">Default</option>
-            <option value="best-rated">Best rated</option>
-            <option value="lowest-rated">Lowest rated</option>
-          </select>
-        </div>
-
-        <button type="button" onClick={clearFilters} className="secondaryButton">
-          Clear filters
-        </button>
-      </section>
-
-      <section className="filterResultInfo">
-        <p>
-          Showing <strong>{filteredRecipes.length}</strong> of{" "}
-          <strong>{recipes.length}</strong> recipes
-        </p>
-      </section>
-
-      {filteredRecipes.length > 0 ? (
-        <section className="recipeGrid">
-          {filteredRecipes.map((recipe) => (
-            <RecipeCard key={recipe.id} recipe={recipe} />
-          ))}
-        </section>
-      ) : (
-        <section className="emptyRecipesBox">
-          <h2>No recipes found</h2>
-          <p>
-            Try another search term, choose another category, change the sorting,
-            or clear the filters.
-          </p>
-
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="primaryButton"
-          >
-            Clear filters
+      <section className="collectionToolbar" aria-label="Find recipes">
+        <div className="collectionSearchRow">
+          <div className="collectionSearch">
+            <label htmlFor="recipe-search" className="srOnly">Search recipes</label>
+            <span aria-hidden="true" className="searchSymbol">⌕</span>
+            <input id="recipe-search" type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Recipe or ingredient" className="textInput" />
+          </div>
+          <button type="button" className="filterToggle" aria-expanded={filtersOpen} aria-controls="collection-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+            Filters{activeFilters > 0 && <span className="filterCount">{activeFilters}</span>}<span aria-hidden="true">{filtersOpen ? "−" : "+"}</span>
           </button>
-        </section>
-      )}
+        </div>
+        <div id="collection-filters" className={`collectionFilterPanel${filtersOpen ? " isOpen" : ""}`}>
+          <div>
+            <label htmlFor="recipe-category" className="formLabel">Category</label>
+            <select id="recipe-category" value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)} className="selectInput">
+              {categories.map((category) => <option key={category} value={category}>{category === "All" ? "All categories" : category}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="recipe-sort" className="formLabel">Sort by</label>
+            <select id="recipe-sort" value={sortOption} onChange={(event) => setSortOption(event.target.value as SortOption)} className="selectInput">
+              <option value="default">Newest first</option><option value="best-rated">Best rated</option><option value="lowest-rated">Lowest rated</option>
+            </select>
+          </div>
+          <button type="button" onClick={clearFilters} className="clearFiltersButton" disabled={!hasFilters}>Reset</button>
+        </div>
+      </section>
+
+      <div className="filterResultInfo" role="status">
+        {!loading && !error && <p>{filteredRecipes.length} {filteredRecipes.length === 1 ? "recipe" : "recipes"}{hasFilters ? ` of ${recipes.length}` : " to enjoy"}</p>}
+        {hasFilters && <button className="clearFiltersButton" type="button" onClick={clearFilters}>Clear filters</button>}
+      </div>
+      {loading ? <div className="recipeGrid" aria-busy="true" aria-label="Loading recipes">{[0, 1, 2, 3].map((item) => <div key={item} className="recipeSkeleton" aria-hidden="true" />)}</div>
+        : error ? <section className="emptyRecipesBox" role="alert"><h2>Couldn’t load your recipes</h2><p>Please check your connection and try again.</p><button className="primaryButton" onClick={() => setRetry(retry + 1)}>Try again</button></section>
+        : filteredRecipes.length ? <section className="recipeGrid" aria-label="Recipes">{filteredRecipes.map((recipe) => <RecipeCard key={recipe.id} recipe={recipe} />)}</section>
+        : <section className="emptyRecipesBox"><h2>{recipes.length ? "No matching recipes" : "Your collection starts here"}</h2><p>{recipes.length ? "Try a different ingredient or clear your filters." : "Recipes you save will appear here."}</p>{hasFilters ? <button className="primaryButton" onClick={clearFilters}>Clear filters</button> : admin && <Link href="/add" className="primaryButton">Add your first recipe</Link>}</section>}
     </main>
   );
 }
+

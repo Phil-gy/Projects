@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import "./globals.css";
+import "./refinements.css";
 
 export const metadata = {
-  title: "Recipe Collector",
-  description: "Private recipe organizer",
+  title: "Rabeas Recipes",
+  description: "Favourite recipes, all in one place.",
   icons: {
     icon: "/icon.png",
   },

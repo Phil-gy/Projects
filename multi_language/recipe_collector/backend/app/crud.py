@@ -3,6 +3,7 @@ from sqlmodel import Session, select
 
 from app.models import Recipe, RecipeImage, ImageDeletion
 from app.schemas import RecipeCreate, RecipeRead
+from app.text_service import clean_text, normalize_entries, repair_encoding
 
 
 def create_recipe(session: Session, recipe_data: RecipeCreate) -> Recipe:
@@ -83,15 +84,15 @@ def delete_recipe(session: Session, recipe_id: int) -> bool:
 def recipe_to_read(recipe: Recipe) -> RecipeRead:
     return RecipeRead(
         id=recipe.id,
-        title=recipe.title,
+        title=clean_text(recipe.title),
         source_url=recipe.source_url,
         image_url=recipe.image_url,
-        servings=recipe.servings,
+        servings=clean_text(recipe.servings) if recipe.servings else None,
         total_time=recipe.total_time,
-        ingredients=json.loads(recipe.ingredients),
-        instructions=json.loads(recipe.instructions),
-        category=recipe.category,
-        notes=recipe.notes,
+        ingredients=normalize_entries(json.loads(recipe.ingredients)),
+        instructions=normalize_entries(json.loads(recipe.instructions)),
+        category=clean_text(recipe.category) if recipe.category else None,
+        notes=repair_encoding(recipe.notes) if recipe.notes else recipe.notes,
         rating=recipe.rating,
     )
 

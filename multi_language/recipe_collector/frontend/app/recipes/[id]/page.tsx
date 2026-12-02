@@ -1,5 +1,6 @@
 "use client";
 
+import { recipeCategory, isInstagramSource } from "@/lib/recipe-browse.mjs";
 import { parseRating } from "@/lib/amounts.mjs";
 import { isLoggedIn } from "@/lib/auth";
 import Link from "next/link";
@@ -21,10 +22,7 @@ import {
 } from "@/lib/api";
 
 function isInstagramRecipe(recipe: Recipe): boolean {
-  return (
-    recipe.category?.toLowerCase() === "instagram" ||
-    recipe.source_url.toLowerCase().includes("instagram.com")
-  );
+  return isInstagramSource(recipe.source_url);
 }
 
 export default function RecipeDetailPage() {
@@ -300,11 +298,24 @@ export default function RecipeDetailPage() {
   }
 
   return (
-    <main className="appPage">
+    <main className="appPage recipeDetailPage">
       <Navigation />
 
       <section className="recipeDetailLayout">
         <article className="recipeDetailCard">
+          {!isEditing && <header className="recipeIntro">
+            <Link href="/recipes" className="backToRecipes">← All recipes</Link>
+            <h1>{recipe.title}</h1>
+            <div className="recipeDetailMeta">
+              {recipe.total_time != null && <span>{recipe.total_time} min</span>}
+              {recipe.servings && <span>{recipe.servings}</span>}
+              {recipeCategory(recipe.category) && <span>{recipeCategory(recipe.category)}</span>}
+              {recipe.rating != null && <span>★ {recipe.rating}/10</span>}
+              {isInstagramRecipe(recipe) && <span>From Instagram</span>}
+            </div>
+            <nav className="recipeJumpLinks" aria-label="Recipe sections"><a href="#ingredients">Ingredients ↓</a><a href="#instructions">Method ↓</a></nav>
+          </header>}
+
           {!isEditing && (
             <section className="recipeImageGallery">
               {selectedImage ? (
@@ -325,6 +336,7 @@ export default function RecipeDetailPage() {
                         <button
                           type="button"
                           onClick={showPreviousImage}
+                          aria-label="Previous image"
                           className="galleryArrow galleryArrowLeft"
                         >
                           ‹
@@ -333,6 +345,7 @@ export default function RecipeDetailPage() {
                         <button
                           type="button"
                           onClick={showNextImage}
+                          aria-label="Next image"
                           className="galleryArrow galleryArrowRight"
                         >
                           ›
@@ -348,6 +361,8 @@ export default function RecipeDetailPage() {
                           key={image.id}
                           type="button"
                           onClick={() => setSelectedImageIndex(index)}
+                          aria-label={`Show image ${index + 1}`}
+                          aria-pressed={index === selectedImageIndex}
                           className="recipeThumbnailButton"
                         >
                           <img
@@ -420,30 +435,12 @@ export default function RecipeDetailPage() {
 
           {!isEditing ? (
             <>
-              <p className="eyebrow">Recipe Details</p>
-              <h1>{recipe.title}</h1>
-
-            <div className="recipeDetailMeta">
-              {recipe.total_time && <span>{recipe.total_time} min</span>}
-              {recipe.servings && <span>{recipe.servings}</span>}
-              {recipe.category && <span>{recipe.category}</span>}
-              {recipe.rating && <span>⭐ {recipe.rating}/10</span>}
-            </div>
-
             <PortionCalculator
+            key={recipe.id}
             ingredients={recipe.ingredients}
             servings={recipe.servings}
               />
-              <section className="recipeDetailSection">
-                <h2>Ingredients</h2>
-                <ul>
-                  {recipe.ingredients.map((ingredient, index) => (
-                    <li key={index}>{ingredient}</li>
-                  ))}
-                </ul>
-              </section>
-
-              <section className="recipeDetailSection">
+              <section id="instructions" className="recipeDetailSection instructionSection">
                 <h2>Instructions</h2>
                 <ol>
                   {recipe.instructions.map((step, index) => (

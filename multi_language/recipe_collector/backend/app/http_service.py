@@ -5,6 +5,7 @@ from urllib.parse import urljoin, urlsplit
 
 import certifi
 import urllib3
+from app.text_service import decode_html
 
 MAX_BYTES = 5 * 1024 * 1024
 
@@ -59,13 +60,7 @@ def fetch_html(url: str) -> str:
             content = response.read(MAX_BYTES + 1, decode_content=True)
             if len(content) > MAX_BYTES:
                 raise ValueError("The recipe page exceeds the 5 MB limit.")
-            import re
-            charset = re.search(r"charset=[\"']?([\w-]+)", content_type)
-            encoding = charset.group(1) if charset else "utf-8"
-            try:
-                return content.decode(encoding, errors="replace")
-            except LookupError:
-                return content.decode("utf-8", errors="replace")
+            return decode_html(content, content_type)
         except urllib3.exceptions.HTTPError as error:
             raise ValueError("The recipe website could not be loaded.") from error
         finally:

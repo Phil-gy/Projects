@@ -3,7 +3,7 @@ import re
 from typing import Any
 
 from bs4 import BeautifulSoup
-from app.text_service import clean_text
+from app.text_service import clean_text, normalize_entries
 
 
 def scrape_with_json_ld(html: str, url: str) -> dict:
@@ -130,9 +130,12 @@ def extract_instructions(instruction_data: Any) -> list[str]:
     if isinstance(instruction_data, str):
         return split_instructions(instruction_data)
 
+    if isinstance(instruction_data, dict):
+        instruction_data = [instruction_data]
+
     if isinstance(instruction_data, list):
         for item in instruction_data:
-            if isinstance(item, str):
+            if isinstance(item, (str, list, tuple)):
                 instructions.append(clean_text(item))
 
             elif isinstance(item, dict):
@@ -191,9 +194,12 @@ def safe_call(func, default):
         return default
 
 
-def split_instructions(instructions_text: str) -> list[str]:
+def split_instructions(instructions_text: Any) -> list[str]:
     if not instructions_text:
         return []
+
+    if isinstance(instructions_text, (list, tuple)):
+        return normalize_entries(instructions_text)
 
     text = instructions_text.replace("\r", "\n")
     parts = text.split("\n")
@@ -213,14 +219,6 @@ def split_instructions(instructions_text: str) -> list[str]:
 
 
 def clean_string_list(items: list[Any]) -> list[str]:
-    cleaned = []
-
-    for item in items:
-        text = clean_text(str(item))
-
-        if text:
-            cleaned.append(text)
-
-    return cleaned
+    return normalize_entries(items)
 
 
