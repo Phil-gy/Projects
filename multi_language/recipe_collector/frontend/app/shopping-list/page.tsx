@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import ShoppingEditor from "@/components/ShoppingEditor";
 import Navigation from "@/components/Navigation";
 import { useShopping } from "@/lib/use-shopping";
 import { queueChange, queueProduct, syncShopping } from "@/lib/shopping-store";
@@ -14,18 +13,14 @@ export default function ShoppingListPage() {
   const [query, setQuery] = useState("");
   const [quantity, setQuantity] = useState("");
   const [catalog, setCatalog] = useState(false);
-  const [editing, setEditing] = useState<ShoppingItem | null>(null);
   const [undo, setUndo] = useState<ShoppingItem | null>(null);
   const needed = items.filter((item) => !item.completed), bought = items.filter((item) => item.completed);
   function safely(action: () => void) { try { action(); setError(""); } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save."); } }
   function add(name: string) { safely(() => { queueProduct(name, quantity); setQuery(""); setQuantity(""); }); }
   function tile(item: ShoppingItem) {
-    return <article className="shoppingTileWrap" key={item.id}>
-      <button className={`shoppingTile ${item.completed ? "boughtTile" : "neededTile"}`} onClick={() => safely(() => { queueChange(item.id, { completed: !item.completed }); setUndo(item.completed ? null : item); })} aria-label={`${item.name}: ${item.completed ? "put back on the list" : "bought"}`}>
+    return <button type="button" key={item.id} className={`shoppingTile ${item.completed ? "boughtTile" : "neededTile"}`} onClick={() => safely(() => { queueChange(item.id, { completed: !item.completed }); setUndo(item.completed ? null : item); })} aria-label={`${item.name}: ${item.completed ? "put back on the list" : "bought"}`}>
         <img src={productImage(item.icon_key, item.name)} className={isBeni(item.name) ? "beniPhoto" : undefined} width={56} height={56} alt="" /><span className="tileName">{item.name}</span><span className="tileQuantity">{item.quantity || (item.completed ? "Buy again" : "Still to get")}</span>
-      </button>
-      <button className="tileEdit" aria-label={`Edit ${item.name}`} onClick={() => setEditing({ ...item })}>Edit</button>
-    </article>;
+    </button>;
   }
   return <main className="appPage shoppingPage"><Navigation /><div className="shoppingLayout">
     <header className="shoppingHeader"><div><p className="eyebrow">For your next shop</p><h1>Shopping list<span className="shoppingTitleDot">.</span></h1><p>One tap when it’s in the basket.</p></div><span className="shoppingTotal">{needed.length}<small>left</small></span></header>
@@ -44,7 +39,6 @@ export default function ShoppingListPage() {
       <footer className="shoppingFooter"><span>Plan together. Shop with ease.</span><a href="/groceries/ATTRIBUTION.md" target="_blank" rel="noreferrer">Illustrations: Twemoji · CC BY 4.0</a></footer>
     </>}
   </div>
-  {editing && <ShoppingEditor key={editing.id} item={editing} onClose={() => setEditing(null)} onSave={(name, quantity) => safely(() => { queueChange(editing.id, { name, quantity }); setEditing(null); })} onDelete={() => safely(() => { queueChange(editing.id, undefined, true); setEditing(null); setUndo(null); })} />}
 
   {undo && <div className="shoppingUndo" role="status"><span>{undo.name} bought.</span><button onClick={() => safely(() => { queueChange(undo.id, { completed: false }); setUndo(null); })}>Undo</button><button aria-label="Dismiss confirmation" onClick={() => setUndo(null)}>×</button></div>}
   </main>;

@@ -21,8 +21,8 @@
 .shoppingListHeading h2 { margin: 0; font-size: 22px; letter-spacing: -.035em; }
 .shoppingListHeading > span { font-size: 12px; color: #828678; }
 .shoppingTile img.beniPhoto { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; }
-.shoppingGroup { margin-bottom: 24px; }
-.shoppingGroup h3 { font-size: 12px; font-weight: 600; letter-spacing: .06em; color: #777e6d; margin: 0 0 10px; }
+.shoppingGroup { margin-bottom: 16px; }
+.shoppingGroup h3 { font-size: 12px; font-weight: 600; letter-spacing: .06em; color: #777e6d; margin: 0 0 8px; }
 .shoppingGrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .shoppingTile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 152px; padding: 18px 8px 12px; border: 1px solid #e0e3d7; border-radius: 14px; color: #2f3d2c; text-align: center; background: #e9eedf; transition: background .12s, transform .12s; touch-action: manipulation; }
 .shoppingTile img { width: 52px; height: 52px; object-fit: contain; margin-bottom: 4px; }
