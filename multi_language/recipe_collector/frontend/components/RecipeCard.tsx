@@ -15,7 +15,7 @@ export default function RecipeCard({ recipe }: { recipe: Recipe }) {
           <img src={recipe.image_url} alt="" loading="lazy" decoding="async" width={600} height={400}
             onError={() => setFailedImage(recipe.image_url ?? null)}
             className={isInstagramSource(recipe.source_url) ? "recipeImage instagramRecipeCardImage" : "recipeImage"} />
-        ) : <div className="recipeCardPlaceholder" aria-hidden="true"><span>Mit Liebe gekocht</span></div>}
+        ) : <div className="recipeCardPlaceholder" aria-hidden="true"><span>Made to enjoy</span></div>}
         <div className="recipeCardContent">
           <div className="recipeCardTopline">
             <span className="recipeCategory">{categoryLabel(category || "Recipe")}</span>
@@ -23,8 +23,8 @@ export default function RecipeCard({ recipe }: { recipe: Recipe }) {
           </div>
           <h2>{recipe.title}</h2>
           <div className="recipeCardFooter">
-            <span>{recipe.total_time != null ? `${recipe.total_time} min` : "Keine Zeitangabe"}</span>
-            <span aria-hidden="true">Rezept ansehen →</span>
+            <span>{recipe.total_time != null ? `${recipe.total_time} min` : "Time not listed"}</span>
+            <span aria-hidden="true">View recipe →</span>
           </div>
         </div>
       </Link>

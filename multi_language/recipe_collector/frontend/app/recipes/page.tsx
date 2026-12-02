@@ -109,19 +109,19 @@ export default function RecipesPage() {
       <Navigation />
       <header className="recipesHeader">
         <div>
-          <p className="eyebrow">Rabeas Sammlung</p>
-          <h1>Worauf habt ihr Lust?</h1>
-          <p className="subtitle">Eure Lieblingsrezepte an einem Ort.</p>
+          <p className="eyebrow">Rabea’s collection</p>
+          <h1>What sounds good?</h1>
+          <p className="subtitle">Your favourite recipes, all in one place.</p>
         </div>
-        {admin && <Link href="/add" className="secondaryButton collectionAdd">+ Rezept hinzufügen</Link>}
+        {admin && <Link href="/add" className="secondaryButton collectionAdd">+ Add recipe</Link>}
       </header>
 
-      <section className="collectionToolbar" aria-label="Rezepte finden">
+      <section className="collectionToolbar" aria-label="Find recipes">
         <div className="collectionSearchRow">
           <div className="collectionSearch">
-            <label htmlFor="recipe-search" className="srOnly">Rezepte durchsuchen</label>
+            <label htmlFor="recipe-search" className="srOnly">Search recipes</label>
             <span aria-hidden="true" className="searchSymbol">⌕</span>
-            <input id="recipe-search" type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Rezept oder Zutat" className="textInput" />
+            <input id="recipe-search" type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Recipe or ingredient" className="textInput" />
           </div>
           <button type="button" className="filterToggle" aria-expanded={filtersOpen} aria-controls="collection-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
             Filters{activeFilters > 0 && <span className="filterCount">{activeFilters}</span>}<span aria-hidden="true">{filtersOpen ? "−" : "+"}</span>
@@ -129,32 +129,32 @@ export default function RecipesPage() {
         </div>
         <div id="collection-filters" className={`collectionFilterPanel${filtersOpen ? " isOpen" : ""}`}>
           <div>
-            <label htmlFor="recipe-category" className="formLabel">Kategorie</label>
+            <label htmlFor="recipe-category" className="formLabel">Category</label>
             <select id="recipe-category" value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)} className="selectInput">
-              {categories.map((category) => <option key={category} value={category}>{category === "All" ? "Alle Kategorien" : categoryLabel(category)}</option>)}
+              {categories.map((category) => <option key={category} value={category}>{category === "All" ? "All categories" : categoryLabel(category)}</option>)}
             </select>
           </div>
           <div>
-            <label htmlFor="recipe-sort" className="formLabel">Sortieren</label>
+            <label htmlFor="recipe-sort" className="formLabel">Sort by</label>
             <select id="recipe-sort" value={sortOption} onChange={(event) => setSortOption(event.target.value as SortOption)} className="selectInput">
-              <option value="default">Neueste zuerst</option><option value="best-rated">Beste Bewertung</option><option value="lowest-rated">Niedrigste Bewertung</option>
+              <option value="default">Newest first</option><option value="best-rated">Best rated</option><option value="lowest-rated">Lowest rated</option>
             </select>
           </div>
-          <div><label className="formLabel" htmlFor="recipe-max-time">Gesamtzeit</label><select className="selectInput" id="recipe-max-time" value={maxTime} onChange={(event) => setMaxTime(Number(event.target.value))}><option value={0}>Alle Zeiten</option><option value={15}>Bis 15 Minuten</option><option value={30}>Bis 30 Minuten</option><option value={60}>Bis 60 Minuten</option></select></div>
-          <label className="rememberChoice"><input type="checkbox" checked={favoritesOnly} onChange={(event) => setFavoritesOnly(event.target.checked)} />Nur Favoriten auf diesem Gerät</label>
-          <label className="rememberChoice"><input type="checkbox" checked={recentFirst} onChange={(event) => setRecentFirst(event.target.checked)} />Zuletzt gekocht zuerst</label>
-          <button type="button" onClick={clearFilters} className="clearFiltersButton" disabled={!hasFilters}>Zurücksetzen</button>
+          <div><label className="formLabel" htmlFor="recipe-max-time">Total time</label><select className="selectInput" id="recipe-max-time" value={maxTime} onChange={(event) => setMaxTime(Number(event.target.value))}><option value={0}>Any time</option><option value={15}>Up to 15 minutes</option><option value={30}>Up to 30 minutes</option><option value={60}>Up to 60 minutes</option></select></div>
+          <label className="rememberChoice"><input type="checkbox" checked={favoritesOnly} onChange={(event) => setFavoritesOnly(event.target.checked)} />Favourites on this device only</label>
+          <label className="rememberChoice"><input type="checkbox" checked={recentFirst} onChange={(event) => setRecentFirst(event.target.checked)} />Recently cooked first</label>
+          <button type="button" onClick={clearFilters} className="clearFiltersButton" disabled={!hasFilters}>Reset</button>
         </div>
       </section>
 
       <div className="filterResultInfo" role="status">
-        {!loading && !error && <p>{filteredRecipes.length} {filteredRecipes.length === 1 ? "Rezept" : "Rezepte"}{hasFilters ? ` von ${recipes.length}` : " in eurer Sammlung"}</p>}
-        {hasFilters && <button className="clearFiltersButton" type="button" onClick={clearFilters}>Filter löschen</button>}
+        {!loading && !error && <p>{filteredRecipes.length} {filteredRecipes.length === 1 ? "Recipe" : "Recipes"}{hasFilters ? ` of ${recipes.length}` : " in your collection"}</p>}
+        {hasFilters && <button className="clearFiltersButton" type="button" onClick={clearFilters}>Clear filters</button>}
       </div>
-      {loading ? <div className="recipeGrid" aria-busy="true" aria-label="Rezepte laden">{[0, 1, 2, 3].map((item) => <div key={item} className="recipeSkeleton" aria-hidden="true" />)}</div>
-        : error ? <section className="emptyRecipesBox" role="alert"><h2>Couldn’t load your recipes</h2><p>Prüfe deine Verbindung und versuche es erneut.</p><button className="primaryButton" onClick={() => setRetry(retry + 1)}>Erneut versuchen</button></section>
-        : filteredRecipes.length ? <section className="recipeGrid" aria-label="Rezepte">{filteredRecipes.map((recipe) => <RecipeCard key={recipe.id} recipe={recipe} />)}</section>
-        : <section className="emptyRecipesBox"><h2>{recipes.length ? "Keine passenden Rezepte" : "Hier beginnt eure Sammlung"}</h2><p>{recipes.length ? "Probiere eine andere Zutat oder entferne die Filter." : "Hier erscheinen eure gespeicherten Rezepte."}</p>{hasFilters ? <button className="primaryButton" onClick={clearFilters}>Filter löschen</button> : admin && <Link href="/add" className="primaryButton">Erstes Rezept hinzufügen</Link>}</section>}
+      {loading ? <div className="recipeGrid" aria-busy="true" aria-label="Loading recipes">{[0, 1, 2, 3].map((item) => <div key={item} className="recipeSkeleton" aria-hidden="true" />)}</div>
+        : error ? <section className="emptyRecipesBox" role="alert"><h2>Couldn’t load your recipes</h2><p>Check your connection and try again.</p><button className="primaryButton" onClick={() => setRetry(retry + 1)}>Try again</button></section>
+        : filteredRecipes.length ? <section className="recipeGrid" aria-label="Recipes">{filteredRecipes.map((recipe) => <RecipeCard key={recipe.id} recipe={recipe} />)}</section>
+        : <section className="emptyRecipesBox"><h2>{recipes.length ? "No matching recipes" : "Your collection starts here"}</h2><p>{recipes.length ? "Try another ingredient or clear your filters." : "Your saved recipes will appear here."}</p>{hasFilters ? <button className="primaryButton" onClick={clearFilters}>Clear filters</button> : admin && <Link href="/add" className="primaryButton">Add your first recipe</Link>}</section>}
     </main>
   );
 }

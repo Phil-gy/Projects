@@ -1,5 +1,6 @@
 
 import logging
+import time
 
 from app.unit_service import add_unit_conversion_suggestions
 from app.http_service import fetch_html, WebsiteHTTPError
@@ -8,6 +9,7 @@ from app.chefkoch_service import scrape_chefkoch_print
 from app.instagram_service import is_instagram_url, scrape_instagram_recipe_from_url
 from app.recipe_metadata import scrape_with_json_ld, safe_call, split_instructions
 from app.schemas import RecipeDraft
+from app.browser_service import browser_import_enabled, fetch_rendered_html
 
 logger = logging.getLogger(__name__)
 
@@ -20,20 +22,43 @@ def scrape_recipe_from_url(url: str) -> dict:
         return add_unit_conversion_suggestions(scrape_instagram_recipe_from_url(url))
 
     alternative = chefkoch_print_url(url)
-    try:
-        html = fetch_html(url)
-    except WebsiteHTTPError as error:
-        # Do not retry rate limits or authentication challenges.
-        if error.status_code != 403 or alternative is None:
-            raise
-        return scrape_recipe_from_html(fetch_html(alternative), url)
+    partial = None
+    last_error = None
+    # Share one ordinary-fetch budget; leave room for Chromium within the API request.
+    deadline = time.monotonic() + 18
+    for candidate in [url] + ([alternative] if alternative else []):
+        try:
+            recipe = scrape_recipe_from_html(fetch_html(candidate, deadline=deadline), url)
+            if recipe["ingredients"] and recipe["instructions"]:
+                return recipe
+            if partial is None:
+                partial = recipe
+        except WebsiteHTTPError as error:
+            # Do not work around authentication or retry rate limits/other server failures.
+            if error.status_code in {401, 429} or (candidate == url and error.status_code != 403):
+                raise
+            last_error = error
+        except ValueError as error:
+            last_error = error
 
-    try:
-        return scrape_recipe_from_html(html, url)
-    except ValueError:
-        if alternative is None:
-            raise
-        return scrape_recipe_from_html(fetch_html(alternative), url)
+    if browser_import_enabled():
+        logger.info("Trying the browser fallback for a recipe import")
+        try:
+            recipe = scrape_recipe_from_html(fetch_rendered_html(url), url)
+            if recipe["ingredients"] and recipe["instructions"]:
+                return recipe
+            if partial is None:
+                partial = recipe
+        except WebsiteHTTPError as error:
+            if error.status_code in {401, 429}:
+                raise
+            last_error = error
+        except ValueError as error:
+            last_error = error
+
+    if partial is not None:
+        return partial
+    raise last_error or ValueError("This recipe could not be imported. Try pasting the recipe text instead.")
 
 
 def scrape_recipe_from_html(html: str, url: str) -> dict:

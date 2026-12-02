@@ -33,6 +33,7 @@ jobs:
       DATABASE_URL: sqlite://
       ADMIN_PASSWORD: ci-only-password-not-for-production
       JWT_SECRET: ci-only-secret-not-for-production-32-characters
+      BROWSER_IMPORT_ENABLED: 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -45,22 +45,22 @@ export default function PortionCalculator({ ingredients, servings, recipeId }: P
 
   return (
     <section id="ingredients" className="recipeDetailSection portionCalculator ingredientSection">
-      <div className="ingredientHeading"><h2>Zutaten</h2><span>Antippen zum Abhaken</span></div>
+      <div className="ingredientHeading"><h2>Ingredients</h2><span>Tap to tick off</span></div>
       <div className="servingControl">
-        <label htmlFor="wanted-portions">Portionen</label>
+        <label htmlFor="wanted-portions">Portions</label>
         <div className="servingStepper">
-          <button type="button" aria-label="Weniger Portionen" disabled={!target || target <= 1} onClick={() => setWanted(String(Math.max(1, (target || 1) - 1)))}>−</button>
+          <button type="button" aria-label="Fewer portions" disabled={!target || target <= 1} onClick={() => setWanted(String(Math.max(1, (target || 1) - 1)))}>−</button>
           <input id="wanted-portions" type="text" inputMode="decimal" value={wanted} placeholder="—" onChange={(event) => setWanted(event.target.value)} aria-invalid={Boolean(wanted && !target)} aria-describedby="portion-help" />
-          <button type="button" aria-label="Mehr Portionen" onClick={() => setWanted(String((target || 0) + 1))}>+</button>
+          <button type="button" aria-label="More portions" onClick={() => setWanted(String((target || 0) + 1))}>+</button>
         </div>
       </div>
       <details className="originalPortions" open={detected == null ? true : undefined}>
-        <summary>{detected == null ? "Originalportionen zum Umrechnen eintragen" : "Originalportionen anpassen"}</summary>
-        {servings && <p>Originalrezept: {servings}</p>}
-        <label htmlFor="original-portions" className="formLabel">Originalportionen</label>
+        <summary>{detected == null ? "Set the original portions to scale amounts" : "Adjust original portions"}</summary>
+        {servings && <p>Original recipe: {servings}</p>}
+        <label htmlFor="original-portions" className="formLabel">Original portions</label>
         <input id="original-portions" type="text" inputMode="decimal" className="textInput" value={original} onChange={(event) => setOriginal(event.target.value)} placeholder="e.g. 4" aria-invalid={Boolean(original && !base)} />
       </details>
-      <p id="portion-help" className="portionHelp">{base && target && Number.isFinite(ratio) ? (factor === 1 ? "Originalmengen." : `Mengen von ${base} auf ${target} Portionen angepasst. Die Zubereitung enthält weiter die Originalmengen.`) : "Originalmengen. Trage gültige Original- und Wunschportionen zum Umrechnen ein."}</p>
+      <p id="portion-help" className="portionHelp">{base && target && Number.isFinite(ratio) ? (factor === 1 ? "Original amounts." : `Amounts adjusted from ${base} to ${target} portions. Instructions keep their original quantities.`) : "Original amounts shown. Enter valid original and wanted portions to scale."}</p>
       <ul className="ingredientChecklist">
         {scaled.map((ingredient, index) => (
           <li key={index}>
@@ -72,17 +72,17 @@ export default function PortionCalculator({ ingredients, servings, recipeId }: P
         ))}
       </ul>
       {storageError && <p role="alert">{storageError}</p>}
-      <button type="button" className="secondaryButton" disabled={!ready} onClick={() => { setSelected(ingredients.map((_, index) => index)); setSelecting(!selecting); setMessage(""); }}>Zutaten auf die Einkaufsliste</button>
-      {selecting && <div className="ingredientTransfer"><h3>Was fehlt euch noch?</h3><p>Entferne alles, was schon im Vorrat ist. Es werden die oben eingestellten Mengen übernommen.</p>
+      <button type="button" className="secondaryButton" disabled={!ready} onClick={() => { setSelected(ingredients.map((_, index) => index)); setSelecting(!selecting); setMessage(""); }}>Add ingredients to shopping list</button>
+      {selecting && <div className="ingredientTransfer"><h3>What do you still need?</h3><p>Untick anything you already have. The amounts above will be added to your list.</p>
         {scaled.map((line, index) => <label key={index}><input type="checkbox" checked={selected.includes(index)} onChange={() => setSelected((values) => values.includes(index) ? values.filter((value) => value !== index) : [...values, index])} />{line}</label>)}
         <button className="primaryButton" type="button" disabled={!selected.length} onClick={() => {
-          if (!isLoggedIn()) { setMessage("Bitte zuerst anmelden; deine Auswahl bleibt geöffnet."); return; }
-          try { queueProducts(selected.map((index) => ingredientShoppingDraft(scaled[index])), true); setMessage(`${selected.length} Zutaten auf diesem Gerät gespeichert. Sie werden bei Verbindung synchronisiert.`); setSelecting(false); }
-          catch { setMessage("Speichern fehlgeschlagen. Bitte freien Gerätespeicher prüfen und erneut versuchen."); }
-        }}>{selected.length} Zutaten übernehmen</button>
-        {ready && !isLoggedIn() && <Link href={`/login?next=%2Frecipes%2F${recipeId}`}>Anmelden</Link>}
+          if (!isLoggedIn()) { setMessage("Please log in first. Your selection will be saved."); return; }
+          try { queueProducts(selected.map((index) => ingredientShoppingDraft(scaled[index])), true); setMessage(`${selected.length} ingredients saved on this device. They will sync when connected.`); setSelecting(false); }
+          catch { setMessage("Could not save. Check your device storage and try again."); }
+        }}>Add {selected.length} ingredients</button>
+        {ready && !isLoggedIn() && <Link href={`/login?next=%2Frecipes%2F${recipeId}`}>Log in</Link>}
       </div>}
-      {message && <p role="status">{message} <Link href="/shopping-list">Zur Einkaufsliste</Link></p>}
+      {message && <p role="status">{message} <Link href="/shopping-list">Open shopping list</Link></p>}
     </section>
   );
 }

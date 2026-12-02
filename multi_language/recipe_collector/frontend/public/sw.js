@@ -1,4 +1,4 @@
-const CACHE = "rabeas-ui-v1";
+const CACHE = "rabeas-ui-v2";
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(["/shopping-list", "/groceries/basket.svg"])));
   self.skipWaiting();

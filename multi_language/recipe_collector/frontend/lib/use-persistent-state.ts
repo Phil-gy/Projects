@@ -7,13 +7,13 @@ export function usePersistentState<T>(key: string, initial: T) {
   const [storageError, setStorageError] = useState("");
   useEffect(() => {
     try { const saved = localStorage.getItem(key); setValue(saved ? JSON.parse(saved) : initial); }
-    catch { setStorageError("Gerätespeicher ist nicht verfügbar. Änderungen bleiben nur bis zum Schließen erhalten."); }
+    catch { setStorageError("Device storage is unavailable. Changes will only last until you close this page."); }
     setLoadedKey(key);
   }, [key]);
   useEffect(() => {
     if (loadedKey !== key) return;
     try { localStorage.setItem(key, JSON.stringify(value)); }
-    catch { setStorageError("Änderungen konnten auf diesem Gerät nicht gespeichert werden."); }
+    catch { setStorageError("Could not save changes on this device."); }
   }, [key, value, loadedKey]);
   return [value, setValue, loadedKey === key, storageError] as const;
 }

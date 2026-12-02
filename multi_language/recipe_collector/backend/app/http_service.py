@@ -1,6 +1,7 @@
 """Bounded HTTP fetches pinned to a validated public IP, including redirects."""
 import ipaddress
 import socket
+import time
 from urllib.parse import urljoin, urlsplit
 
 import certifi
@@ -39,15 +40,19 @@ def public_target(url: str) -> tuple[str, str, int, str]:
     return parsed.scheme, hostname, port, addresses[0]
 
 
-def fetch_html(url: str) -> str:
+def fetch_html(url: str, *, deadline: float | None = None) -> str:
+    deadline = deadline if deadline is not None else time.monotonic() + 20
     for _ in range(6):
         scheme, hostname, port, address = public_target(url)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise ValueError("The recipe website took too long to respond.")
         parsed = urlsplit(url)
         path = (parsed.path or "/") + ("?" + parsed.query if parsed.query else "")
         host_header = f"[{hostname}]" if ":" in hostname else hostname
         if port != (443 if scheme == "https" else 80):
             host_header += f":{port}"
-        options = dict(host=address, port=port, timeout=urllib3.Timeout(connect=5, read=15))
+        options = dict(host=address, port=port, timeout=urllib3.Timeout(connect=min(5, remaining), read=min(15, remaining)))
         if scheme == "https":
             pool = urllib3.HTTPSConnectionPool(**options, server_hostname=hostname, assert_hostname=hostname,
                                              cert_reqs="CERT_REQUIRED", ca_certs=certifi.where())

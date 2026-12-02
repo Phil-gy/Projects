@@ -18,7 +18,7 @@ export function useShopping() {
       if (!isLoggedIn()) { setNeedsLogin(true); setLoading(false); return; }
       update();
       try { await syncShopping(); if (active) setError(""); }
-      catch (reason) { if (active) { if (reason instanceof AuthSessionExpiredError) setNeedsLogin(true); else setError(reason instanceof TypeError ? "Keine Verbindung. Deine Änderungen bleiben auf diesem Gerät gespeichert." : reason instanceof Error ? reason.message : "Keine Verbindung. Änderungen bleiben gespeichert."); } }
+      catch (reason) { if (active) { if (reason instanceof AuthSessionExpiredError) setNeedsLogin(true); else setError(reason instanceof TypeError ? "No connection. Your changes remain saved on this device." : reason instanceof Error ? reason.message : "No connection. Your changes remain saved."); } }
       finally { if (active) { update(); setLoading(false); } }
     }
     void refresh();

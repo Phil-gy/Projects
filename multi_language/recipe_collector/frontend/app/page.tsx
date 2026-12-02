@@ -22,14 +22,14 @@ export default function HomePage() {
       setFavorites(items.filter((item) => localStorage.getItem(`recipe-favorite-${item.id}`) === "true").slice(0, 4));
       setRecent(items.filter((item) => localStorage.getItem(`recipe-last-cooked-${item.id}`)).sort((a, b) => (localStorage.getItem(`recipe-last-cooked-${b.id}`) || "").localeCompare(localStorage.getItem(`recipe-last-cooked-${a.id}`) || "")).slice(0, 4));
       setError("");
-    }).catch(() => { if (active) setError("Die Rezepte konnten nicht geladen werden."); }).finally(() => { if (active) setLoading(false); });
+    }).catch(() => { if (active) setError("Could not load your recipes."); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [retry]);
-  return <main className="appPage homeDaily"><Navigation /><header className="homeDailyIntro"><p className="eyebrow">Für Rabea, von Philipp</p><h1>Was kochen wir heute?</h1><p className="subtitle">Eure Rezepte. Euer nächster Einkauf.</p></header>
-    <div className="homeActions"><Link className="primaryButton" href="/recipes">Rezepte entdecken</Link><Link className="shoppingButton" href="/shopping-list">Zur Einkaufsliste</Link><Link className="secondaryButton" href="/add">Rezept hinzufügen</Link><button className="randomButton" disabled={!recipes.length} onClick={() => { const options = recipes.filter((recipe) => recipe.id !== random?.id); const pool = options.length ? options : recipes; setRandom(pool[Math.floor(Math.random() * pool.length)]); document.getElementById("today-recipe")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Überrasch mich</button></div>
-    {error && <p role="alert">{error} <button className="secondaryButton" onClick={() => setRetry(retry + 1)}>Erneut versuchen</button></p>}
-    <div className="homeDailySections"><section id="today-recipe"><p className="eyebrow">Eine Idee für heute</p>{random ? <RecipeCard recipe={random} /> : <p>{loading ? "Rezepte werden geladen …" : "Euer erstes Rezept wartet darauf, gespeichert zu werden."}</p>}</section>
-    {!!favorites.length && <section><h2>Eure Favoriten</h2><div className="recipeGrid">{favorites.map((recipe) => <RecipeCard key={recipe.id} recipe={recipe} />)}</div></section>}
-    {!!recent.length && <section><h2>Zuletzt gekocht</h2><div className="recipeGrid">{recent.map((recipe) => <RecipeCard key={recipe.id} recipe={recipe} />)}</div></section>}</div>
+  return <main className="appPage homeDaily"><Navigation /><header className="homeDailyIntro"><p className="eyebrow">For Rabea, from Philipp</p><h1>What shall we cook today?</h1><p className="subtitle">Your recipes. Your next shop.</p></header>
+    <div className="homeActions"><Link className="primaryButton" href="/recipes">Browse recipes</Link><Link className="shoppingButton" href="/shopping-list">Open shopping list</Link><Link className="secondaryButton" href="/add">Add recipe</Link><button className="randomButton" disabled={!recipes.length} onClick={() => { const options = recipes.filter((recipe) => recipe.id !== random?.id); const pool = options.length ? options : recipes; setRandom(pool[Math.floor(Math.random() * pool.length)]); document.getElementById("today-recipe")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Surprise me</button></div>
+    {error && <p role="alert">{error} <button className="secondaryButton" onClick={() => setRetry(retry + 1)}>Try again</button></p>}
+    <div className="homeDailySections"><section id="today-recipe"><p className="eyebrow">An idea for today</p>{random ? <RecipeCard recipe={random} /> : <p>{loading ? "Loading recipes…" : "Your first recipe is waiting to be saved."}</p>}</section>
+    {!!favorites.length && <section><h2>Your favourites</h2><div className="recipeGrid">{favorites.map((recipe) => <RecipeCard key={recipe.id} recipe={recipe} />)}</div></section>}
+    {!!recent.length && <section><h2>Recently cooked</h2><div className="recipeGrid">{recent.map((recipe) => <RecipeCard key={recipe.id} recipe={recipe} />)}</div></section>}</div>
   </main>;
 }

@@ -13,7 +13,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   let sameOrigin = false;
   try { const parsed = new URL(origin || ""); sameOrigin = ["http:", "https:"].includes(parsed.protocol) && parsed.host === request.headers.get("host"); } catch { /* Missing/invalid origins cannot mutate data. */ }
   if (writing && !sameOrigin) {
-    return NextResponse.json({ detail: "Unzulässiger Ursprung." }, { status: 403 });
+    return NextResponse.json({ detail: "Invalid request origin." }, { status: 403 });
   }
   const { path } = await context.params;
   if (!path.length || path.some((part) => !/^[a-zA-Z0-9_-]+$/.test(part))) return new NextResponse(null, { status: 404 });
@@ -43,7 +43,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   }
   try {
     const upstream = await fetch(`${base.replace(/\/$/, "")}/${endpoint}${request.nextUrl.search}`, {
-      method: request.method, headers, body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(60000),
+      method: request.method, headers, body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(endpoint === "recipes/scrape" ? 75000 : 60000),
     });
     let response: NextResponse;
     if (endpoint === "auth/login" && upstream.ok) {
@@ -59,7 +59,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     response.headers.set("X-Content-Type-Options", "nosniff");
     return response;
   } catch {
-    return NextResponse.json({ detail: "Der Server ist gerade nicht erreichbar. Bitte erneut versuchen." }, { status: 502 });
+    return NextResponse.json({ detail: "The server is currently unavailable. Please try again." }, { status: 502 });
   }
 }
 

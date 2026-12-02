@@ -44,7 +44,7 @@ export function queueProducts(items: Draft[], batch = false) {
 export function queueProduct(name: string, quantity: string) { queueProducts([shoppingDraft(name, quantity)]); }
 export function queueChange(id: number, changes?: Operation["changes"], remove = false) {
   const creator = id < 0 ? queuedShopping().find((op) => op.temporary_id != null && id <= op.temporary_id && id > op.temporary_id - (op.items?.length || 0)) : undefined;
-  if (id < 0 && !creator) throw new Error("Bitte diese Zutaten zuerst synchronisieren.");
+  if (id < 0 && !creator) throw new Error("Please sync these ingredients first.");
   enqueue({ operation_id: crypto.randomUUID(), kind: remove ? "delete" : "update", target_id: id, ...(creator ? { target_ref: creator.operation_id, target_index: creator.temporary_id! - id } : {}), changes });
 }
 export async function syncShopping() {
@@ -58,7 +58,7 @@ export async function syncShopping() {
         if (response.status === 401) { removeToken(); throw new AuthSessionExpiredError(); }
         if (!response.ok) {
           const error = await response.json().catch(() => null);
-          throw new Error(error?.detail || "Synchronisieren fehlgeschlagen. Änderungen bleiben auf diesem Gerät.");
+          throw new Error(error?.detail || "Sync failed. Your changes remain on this device.");
         }
         const data = await response.json();
         // Write the server snapshot before removing the acknowledged operation. The server deduplicates retries.

@@ -4,10 +4,10 @@ Eine private Rezeptsammlung für Rabea und Philipp: Rezepte importieren, gemeins
 
 [Webseite](https://www.rabeasrezepte.de) · [Deployment und Betrieb](DEPLOYMENT.md)
 
-- **Rezepte sammeln:** URL-Import, gespeicherte HTML-Seiten, eingefügter Rezepttext und manuelle Eingabe. Importentwürfe lassen sich prüfen und bearbeiten. Bestehende Quell-URLs werden erkannt.
+- **Rezepte sammeln:** URL-Import mit automatischem Chromium-Fallback, gespeicherte HTML-Seiten, eingefügter Rezepttext und manuelle Eingabe. Importentwürfe lassen sich prüfen und bearbeiten. Bestehende Quell-URLs werden erkannt.
 - **Kochen:** Portionsrechner, Zutaten-Checkliste und Kochmodus mit gespeichertem Fortschritt und optionaler Bildschirmsperren-Verhinderung. Favoriten, Zeitfilter, zuletzt gekochte Gerichte und persönliche Notizen.
 - **Einkaufen:** Gewünschte Rezeptzutaten mit angepassten Mengen übernehmen; gemeinsame Liste mit Illustrationen, Bearbeitung und Ein-Tipp-Abhaken. Dauerhafte Offline-Warteschlange und idempotente Synchronisierung.
-- **Mobile Oberfläche:** Deutsche Bedienung, große Touchflächen und untere Navigation. Produktillustrationen sind lokal gespeicherte Twemoji-Grafiken mit Attribution, keine KI-Bilder.
+- **Mobile Oberfläche:** Englische Bedienung, große Touchflächen und untere Navigation. Produktillustrationen sind lokal gespeicherte Twemoji-Grafiken mit Attribution, keine KI-Bilder.
 - **Anmeldung:** HttpOnly-Cookie, serverseitig widerrufbare Sitzungen, optionale 30-Tage-Anmeldung, Origin-Prüfung und persistente Anmelderatenbegrenzung. Öffentliches Lesen der Rezepte; geschützte Schreibzugriffe und Einkaufsliste.
 - **Datensicherung:** JSON-Export und transaktionale Wiederherstellung in eine leere Datenbank. Bilddateien separat sichern.
 
@@ -39,3 +39,5 @@ npm run build
 ```
 
 `API_BASE_URL` zeigt auf das Backend. Die genaue Railway-Konfiguration, Backup-Befehle, Grenzen der Offline-Nutzung und Aktivierung des vorbereiteten GitHub-Workflows stehen in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+Für den zusätzlichen Browserimport Chromium installieren (`python -m playwright install chromium`) oder den neuen Backend-Dockerfile verwenden. Details und Hosting-Anforderungen stehen in [DEPLOYMENT.md](DEPLOYMENT.md).

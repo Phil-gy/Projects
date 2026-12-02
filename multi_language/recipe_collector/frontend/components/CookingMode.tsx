@@ -13,11 +13,11 @@ export default function CookingMode({ id, instructions }: { id: number; instruct
     async function acquire() {
       if (!active || disposed || document.visibilityState !== "visible") return;
       try {
-        if (!navigator.wakeLock) { setWake("Bildschirm bitte bei Bedarf selbst aktiv halten."); return; }
+        if (!navigator.wakeLock) { setWake("Keep your screen awake manually if needed."); return; }
         const handle = await navigator.wakeLock.request("screen");
         if (disposed) { await handle.release(); return; }
-        lock.current = handle; setWake("Bildschirm bleibt beim Kochen an.");
-      } catch { setWake("Bildschirm bitte bei Bedarf selbst aktiv halten."); }
+        lock.current = handle; setWake("Your screen will stay awake while cooking.");
+      } catch { setWake("Keep your screen awake manually if needed."); }
     }
     void acquire(); document.addEventListener("visibilitychange", acquire);
     return () => { disposed = true; document.removeEventListener("visibilitychange", acquire); void lock.current?.release(); lock.current = null; };
@@ -28,8 +28,8 @@ export default function CookingMode({ id, instructions }: { id: number; instruct
     window.dispatchEvent(new Event("recipe-preferences"));
     move(0); setActive(false);
   }
-  return <section id="instructions" className={`recipeDetailSection instructionSection${active ? " cookingActive" : ""}`}><div className="ingredientHeading"><h2>Zubereitung</h2><button className="secondaryButton" disabled={!ready || !instructions.length} onClick={() => setActive(!active)}>{active ? "Kochmodus schließen" : "Kochmodus starten"}</button></div>
-    {active ? <><p className="portionHelp">{wake} Mengen in den Schritten entsprechen dem Originalrezept.</p><p className="eyebrow">Schritt {step + 1} von {instructions.length}</p><p className="cookingStep" aria-live="polite">{instructions[step]}</p><div className="buttonGroup"><button className="secondaryButton" disabled={step === 0} onClick={() => move(step - 1)}>Zurück</button>{step < instructions.length - 1 ? <button className="primaryButton" onClick={() => move(step + 1)}>Weiter</button> : <button className="primaryButton" onClick={finish}>Fertig gekocht</button>}<a className="secondaryButton" href="#ingredients">Zu den Zutaten</a></div></> : <><ol>{instructions.map((line, index) => <li key={index}>{line}</li>)}</ol><button className="secondaryButton" onClick={finish}>Heute gekocht</button></>}
+  return <section id="instructions" className={`recipeDetailSection instructionSection${active ? " cookingActive" : ""}`}><div className="ingredientHeading"><h2>Instructions</h2><button className="secondaryButton" disabled={!ready || !instructions.length} onClick={() => setActive(!active)}>{active ? "Close cooking mode" : "Start cooking mode"}</button></div>
+    {active ? <><p className="portionHelp">{wake} Amounts in the steps refer to the original recipe.</p><p className="eyebrow">Step {step + 1} of {instructions.length}</p><p className="cookingStep" aria-live="polite">{instructions[step]}</p><div className="buttonGroup"><button className="secondaryButton" disabled={step === 0} onClick={() => move(step - 1)}>Back</button>{step < instructions.length - 1 ? <button className="primaryButton" onClick={() => move(step + 1)}>Next</button> : <button className="primaryButton" onClick={finish}>Finished cooking</button>}<a className="secondaryButton" href="#ingredients">View ingredients</a></div></> : <><ol>{instructions.map((line, index) => <li key={index}>{line}</li>)}</ol><button className="secondaryButton" onClick={finish}>Cooked today</button></>}
     {storageError && <p role="alert">{storageError}</p>}
   </section>;
 }

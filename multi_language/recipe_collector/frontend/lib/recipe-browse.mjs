@@ -54,5 +54,5 @@ export function detectServings(servings) {
 
 /** @param {string} value */
 export function categoryLabel(value) {
-  return ({ "Main course": "Hauptgericht", "Side dish": "Beilage", "Breakfast": "Frühstück", "Salad": "Salat", "Cookies": "Kekse", "Recipe": "Rezept" })[value] || value;
+  return value;
 }

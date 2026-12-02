@@ -22,4 +22,4 @@ def reject_duplicate(session, source_url, exclude_id=None):
         return
     for recipe in session.exec(select(Recipe)).all():
         if recipe.id != exclude_id and canonical_source(recipe.source_url) == canonical:
-            raise HTTPException(409, f"Dieses Rezept ist bereits gespeichert (Rezept {recipe.id}). Öffne /recipes/{recipe.id}.")
+            raise HTTPException(409, f"This recipe is already saved (recipe {recipe.id}). Open /recipes/{recipe.id}.")

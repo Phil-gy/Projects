@@ -87,3 +87,6 @@ temp/
 *.swo
 *~
 desktop.ini
+
+# English-language backup exports
+rabeas-recipes-*.json

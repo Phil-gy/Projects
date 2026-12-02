@@ -59,6 +59,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .recipeDetailPage .recipeGalleryMainImage.instagramRecipeImage { height: 340px; object-fit: contain; }
 .recipeDetailPage .recipeImageGallery { margin: 12px 0 0; }
 .recipeDetailSection { scroll-margin-top: 20px; }
+.recipeDraftForm { scroll-margin-top: 20px; }
 .recipeDetailPage .recipeDetailSection { margin-top: 24px; }
 .ingredientHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .ingredientHeading h2 { margin: 0; }

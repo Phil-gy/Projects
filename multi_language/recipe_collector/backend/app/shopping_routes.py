@@ -62,13 +62,13 @@ class SyncOperation(BaseModel):
     @model_validator(mode="after")
     def valid_operation(self):
         if self.kind == "add" and len(self.items) != 1:
-            raise ValueError("Genau ein Produkt ist erforderlich.")
+            raise ValueError("Exactly one product is required.")
         if self.kind == "batch" and not self.items:
-            raise ValueError("Bitte mindestens eine Zutat auswählen.")
+            raise ValueError("Please select at least one ingredient.")
         if self.kind in ("update", "delete") and self.target_id is None and not self.target_ref:
-            raise ValueError("Produkt fehlt.")
+            raise ValueError("Product is missing.")
         if self.kind == "update" and self.changes is None:
-            raise ValueError("Änderung fehlt.")
+            raise ValueError("Change is missing.")
         return self
 
 
@@ -85,16 +85,16 @@ def sync_operation(data: SyncOperation, session: Session = Depends(get_session))
         dependency = session.get(ShoppingOperation, data.target_ref)
         references = json.loads(dependency.resolved_ids) if dependency else []
         if data.target_index >= len(references):
-            raise HTTPException(409, "Die vorherige Änderung wurde noch nicht synchronisiert.")
+            raise HTTPException(409, "The previous change has not synced yet.")
         target = references[data.target_index]
     if data.kind in ("add", "batch"):
         batch_add(session, ShoppingBatch(operation_id=data.operation_id, items=data.items, replace=data.kind == "add"))
     else:
         if target is None:
-            raise HTTPException(422, "Eintrag fehlt.")
+            raise HTTPException(422, "Item is missing.")
         if data.kind == "update":
             if data.changes is None:
-                raise HTTPException(422, "Änderung fehlt.")
+                raise HTTPException(422, "Change is missing.")
             edit_item(session, target, data.changes)
         else:
             item = session.get(ShoppingItem, target)

@@ -76,6 +76,7 @@ class ShoppingTests(unittest.TestCase):
             second = add_item(session, ShoppingItemCreate(name="Milch"))
             self.assertEqual(first.id, second.id)
             self.assertEqual(second.quantity, "1 l")
+            self.assertEqual(second.name, "Milch")
             other = add_item(session, ShoppingItemCreate(name="Hafermilch", quantity="1 l"))
             self.assertNotEqual(other.id, second.id)
 

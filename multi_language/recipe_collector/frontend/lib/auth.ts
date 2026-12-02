@@ -21,9 +21,9 @@ export function isLoggedIn() { return getToken() !== null; }
 export function isTokenExpired(value: string) { return Number(value) * 1000 <= Date.now(); }
 export async function logout() {
   const { queuedShopping, syncShopping } = await import("./shopping-store");
-  if (queuedShopping().length) { await syncShopping(); if (queuedShopping().length) throw new Error("Bitte zuerst online gehen und deine Änderungen synchronisieren."); }
+  if (queuedShopping().length) { await syncShopping(); if (queuedShopping().length) throw new Error("Please connect and sync your changes before logging out."); }
   const response = await fetch("/api/backend/auth/logout", { method: "POST" });
-  if (!response.ok) throw new Error("Abmelden fehlgeschlagen. Bitte erneut versuchen.");
+  if (!response.ok) throw new Error("Logout failed. Please try again.");
   removeToken();
   localStorage.removeItem("recipe-shopping-cache-v2");
   localStorage.removeItem("recipe-shopping-queue-v2");

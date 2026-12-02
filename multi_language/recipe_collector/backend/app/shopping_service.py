@@ -78,6 +78,8 @@ def add_item(session: Session, data: ShoppingItemCreate):
             # A second device may have added the same item concurrently.
             session.rollback()
             item = session.exec(select(ShoppingItem).where(ShoppingItem.name_key == key)).one()
+    # Keep the latest explicitly entered wording; matching an alias never translates the label.
+    item.name = data.name
     was_completed = item.completed
     item.completed = False
     item.updated_at = datetime.utcnow()

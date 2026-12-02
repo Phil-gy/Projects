@@ -4,8 +4,8 @@ import "./globals.css";
 import "./refinements.css";
 
 export const metadata = {
-  title: "Rabeas Rezepte",
-  description: "Eure Lieblingsrezepte und Einkaufsliste an einem Ort.",
+  title: "Rabeas Recipes",
+  description: "Your favourite recipes and shopping list, all in one place.",
   icons: {
     icon: "/icon.png",
   },
@@ -13,7 +13,7 @@ export const metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="de">
+    <html lang="en">
       <body><OfflineSupport />{children}</body>
     </html>
   );

@@ -70,7 +70,7 @@ export async function setShoppingItemCompleted(id: number, completed: boolean): 
 
 export class AuthSessionExpiredError extends Error {
   constructor() {
-    super("Deine Anmeldung ist abgelaufen. Bitte erneut anmelden.");
+    super("Your login has expired. Please log in again.");
     this.name = "AuthSessionExpiredError";
   }
 }
@@ -82,7 +82,7 @@ async function getErrorMessage(
   const errorData = await response.json().catch(() => null);
 
   if (typeof errorData?.detail === "string") {
-    const translations: Record<string, string> = { "Wrong password": "Das Passwort stimmt nicht.", "Too many login attempts. Please try again later.": "Zu viele Anmeldeversuche. Bitte warte 15 Minuten.", "Missing authorization header": "Bitte zuerst anmelden.", "Token expired": "Deine Anmeldung ist abgelaufen.", "Invalid token": "Bitte erneut anmelden." };
+    const translations: Record<string, string> = { "Wrong password": "Incorrect password.", "Too many login attempts. Please try again later.": "Too many login attempts. Please wait 15 minutes.", "Missing authorization header": "Please log in first.", "Token expired": "Your login has expired.", "Invalid token": "Please log in again." };
     return translations[errorData.detail] || errorData.detail;
   }
   if (Array.isArray(errorData?.detail)) {

@@ -24,7 +24,7 @@ export default function LoginPage() {
 
       window.location.href = safeNextPath(nextPath, window.location.origin);
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Anmeldung fehlgeschlagen. Bitte erneut versuchen.");
+      setError(error instanceof Error ? error.message : "Login failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -35,14 +35,14 @@ export default function LoginPage() {
       <Navigation />
 
       <form className="loginPanel" onSubmit={(event) => { event.preventDefault(); void handleLogin(); }}>
-        <p className="eyebrow">Anmeldung</p>
-        <h1>Anmelden</h1>
+        <p className="eyebrow">Login</p>
+        <h1>Log in</h1>
 
         <p className="subtitle">
-          Melde dich an, um Rezepte zu verwalten und eure gemeinsame Einkaufsliste zu nutzen. Die Rezeptsammlung ist auch ohne Anmeldung sichtbar.
+          Log in to manage recipes and use your shared shopping list. Everyone can browse the recipe collection.
         </p>
 
-        <label htmlFor="admin-password" className="formLabel">Passwort</label>
+        <label htmlFor="admin-password" className="formLabel">Password</label>
         <input
           id="admin-password"
           autoComplete="current-password"
@@ -50,19 +50,19 @@ export default function LoginPage() {
           maxLength={1024}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          placeholder="Passwort eingeben"
+          placeholder="Enter password"
           className="textInput"
         />
 
         {error && <p className="importError" role="alert">{error}</p>}
-        <label className="rememberChoice"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /> Angemeldet bleiben (30 Tage)</label>
-        <p className="portionHelp">Nur auf eigenen Geräten aktivieren. Dein Passwort wird nicht gespeichert.</p>
+        <label className="rememberChoice"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /> Remember me (30 days)</label>
+        <p className="portionHelp">Use this on your own devices only. Your password is not stored.</p>
         <button
           type="submit"
           disabled={loading || !password}
           className="saveButton"
         >
-          {loading ? "Anmelden …" : "Anmelden"}
+          {loading ? "Logging in…" : "Log in"}
         </button>
       </form>
     </main>

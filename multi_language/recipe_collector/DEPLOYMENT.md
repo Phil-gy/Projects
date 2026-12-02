@@ -8,7 +8,7 @@ Die Änderung umfasst Backend **und** Frontend. Zuerst eine Datenbanksicherung e
 | --- | --- | --- |
 | Root Directory | `/multi_language/recipe_collector/backend` | `/multi_language/recipe_collector/frontend` |
 | Runtime | Python 3.13 (mindestens 3.11.5) | Node 22 |
-| Build | Requirements installieren | `npm ci && npm run build` |
+| Build | `backend/Dockerfile` verwenden (inklusive Chromium) | `npm ci && npm run build` |
 | Start | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` | `npm run start -- --hostname 0.0.0.0 --port $PORT` |
 
 Backend-Variablen: `DATABASE_URL` (persistentes PostgreSQL), `ADMIN_PASSWORD` (mindestens 12 Zeichen), `JWT_SECRET` (mindestens 32 zufällige Zeichen), die bestehenden `CLOUDINARY_*`-Zugangsdaten. Die Startprüfung bleibt aktiv. Keine schwachen Ersatzschlüssel verwenden. Ein Passwort- oder Secretwechsel macht bestehende Sitzungen ungültig.
@@ -99,3 +99,35 @@ Kein blindes `git add .`: Im Monorepo könnten andere Projekte oder bereits getr
 - npm-Audit und Audit der gepinnten Python-Abhängigkeiten melden keine bekannten Schwachstellen. Das ersetzt keine vollständige Sicherheitsprüfung.
 - Browserprüfung: 320/390 Pixel, Anmeldung, skalierte Zutatenübernahme ohne Vorrat, Mengenbearbeitung, Abhaken/Rückgängig, Neuladen von Portionen/Kochschritt/Favoriten/Notizen; Offline-Warteschlange nach Neuladen und spätere Synchronisierung. Produktionsoberfläche ließ sich mit gestopptem Frontend-Server erneut öffnen und weiter bedienen.
 - Kein Live-Deployment und kein produktiver Datenbank-Restore ausgeführt. Git-Status/Index des übergeordneten Repositories konnten wegen Dateizugriffsrechten nicht mit Git geprüft werden.
+
+
+## Automatischer Browser-Fallback für Rezeptimporte
+
+Neu ergänzt, auf ausdrücklichen Wunsch ohne Testlauf, Browser-Abruf oder Docker-Build in dieser Änderung.
+
+Der URL-Import versucht zuerst den bisherigen HTTP-Abruf und gegebenenfalls Chefkochs öffentliche Druckansicht. Bei HTTP 403 oder fehlenden/unvollständigen Rezeptdaten startet anschließend ein kurzlebiger Chromium-Prozess. Er lädt die Originaladresse mit JavaScript und eigenen temporären Cookies. Das gerenderte HTML wird mit den vorhandenen Parsern ausgewertet; die Original-URL bleibt die Rezeptquelle. Keine neue Bedienung und kein iPhone-Kurzbefehl nötig. Instagram nutzt weiterhin seinen bisherigen Importweg.
+
+### Railway
+
+- Backend-Dienst mit Root Directory `/multi_language/recipe_collector/backend` neu deployen. Der neue `Dockerfile` installiert die gepinnten Python-Abhängigkeiten sowie Chromium und seine Linux-Systembibliotheken. Railway erkennt einen `Dockerfile` im Quellverzeichnis normalerweise automatisch. In den Build-Logs nach `Using detected Dockerfile!` schauen; gegebenenfalls den Builder im Backend-Dienst auf Dockerfile stellen. Einen alten benutzerdefinierten Build-Befehl, der nur pip ausführt, nicht als Ersatz für den Docker-Build verwenden.
+- Frontend ebenfalls neu deployen: Der Proxy lässt für `/recipes/scrape` jetzt bis zu 75 Sekunden zu; andere API-Aufrufe behalten ihr bisheriges Limit.
+- `BROWSER_IMPORT_ENABLED=true` ist im Image voreingestellt. Mit `false` lässt sich nur der zusätzliche Browser-Schritt abschalten.
+- Der erste Docker-Build dauert wegen der Browser-Installation länger und das Image benötigt mehr Speicher. Es wird kein kostenpflichtiger externer Browserdienst verwendet.
+
+### Lokal
+
+Im Backend-Python-Environment zusätzlich zur normalen Installation:
+
+```bash
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+# Linux zusätzlich: python -m playwright install --with-deps chromium
+```
+
+### Grenzen und Schutzmaßnahmen
+
+Chromium läuft als nicht privilegierter Containerbenutzer mit aktivierter Browser-Sandbox. Falls die Hostingumgebung die nötigen Linux-Namespaces/Sandboxfunktionen nicht unterstützt, scheitert nur der Browserimport. Im Backend-Log steht dann `Browser import unavailable: The host does not support Chromium sandboxing`. Die Sandbox wird nicht automatisch abgeschaltet; ein kompatibler isolierter Browser-Host wäre dann nötig.
+
+Der Browser übernimmt weder eure Anmeldesitzung noch Datenbank-, JWT- oder Cloudinary-Umgebungsvariablen. Jede Sitzung ist neu. Ausgehende HTTP-/HTTPS-Verbindungen gehen durch einen nur lokal erreichbaren Proxy, der öffentliche IP-Adressen prüft und die tatsächliche Verbindung auf eine geprüfte numerische IP festlegt. Private Netze und interne Metadaten-Endpunkte bleiben gesperrt, auch bei Redirects und nachgeladenen Ressourcen. TLS-Zertifikate werden weiterhin geprüft. Der Browser hat Zeit-, Verbindungs- und Datenlimits; pro Backend-Prozess läuft höchstens ein Browserimport gleichzeitig.
+
+HTTP 401 und 429 werden nicht mit einem zusätzlichen Browserabruf beantwortet. Es gibt keine automatische CAPTCHA-Lösung, keine Proxyrotation und keine Anmeldung auf der Rezeptseite. Eine echte IP-Sperre kann deshalb weiterhin verhindern, dass ein Rezept importiert wird. Browserfehler führen zu einer englischen Fehlermeldung beziehungsweise einem weiterhin bearbeitbaren Teilentwurf.
