@@ -21,4 +21,4 @@ RUN chown recipeapp:recipeapp /app
 USER recipeapp
 
 # Keep Chromium's sandbox enabled. Browser startup failure never prevents API startup.
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["python", "-m", "app.start"]

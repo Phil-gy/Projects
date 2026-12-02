@@ -9,7 +9,7 @@ Die Änderung umfasst Backend **und** Frontend. Zuerst eine Datenbanksicherung e
 | Root Directory | `/multi_language/recipe_collector/backend` | `/multi_language/recipe_collector/frontend` |
 | Runtime | Python 3.13 (mindestens 3.11.5) | Node 22 |
 | Build | `backend/Dockerfile` verwenden (inklusive Chromium) | `npm ci && npm run build` |
-| Start | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` | `npm run start -- --hostname 0.0.0.0 --port $PORT` |
+| Start | `python -m app.start` | `npm run start -- --hostname 0.0.0.0 --port $PORT` |
 
 Backend-Variablen: `DATABASE_URL` (persistentes PostgreSQL), `ADMIN_PASSWORD` (mindestens 12 Zeichen), `JWT_SECRET` (mindestens 32 zufällige Zeichen), die bestehenden `CLOUDINARY_*`-Zugangsdaten. Die Startprüfung bleibt aktiv. Keine schwachen Ersatzschlüssel verwenden. Ein Passwort- oder Secretwechsel macht bestehende Sitzungen ungültig.
 
@@ -131,3 +131,18 @@ Chromium läuft als nicht privilegierter Containerbenutzer mit aktivierter Brows
 Der Browser übernimmt weder eure Anmeldesitzung noch Datenbank-, JWT- oder Cloudinary-Umgebungsvariablen. Jede Sitzung ist neu. Ausgehende HTTP-/HTTPS-Verbindungen gehen durch einen nur lokal erreichbaren Proxy, der öffentliche IP-Adressen prüft und die tatsächliche Verbindung auf eine geprüfte numerische IP festlegt. Private Netze und interne Metadaten-Endpunkte bleiben gesperrt, auch bei Redirects und nachgeladenen Ressourcen. TLS-Zertifikate werden weiterhin geprüft. Der Browser hat Zeit-, Verbindungs- und Datenlimits; pro Backend-Prozess läuft höchstens ein Browserimport gleichzeitig.
 
 HTTP 401 und 429 werden nicht mit einem zusätzlichen Browserabruf beantwortet. Es gibt keine automatische CAPTCHA-Lösung, keine Proxyrotation und keine Anmeldung auf der Rezeptseite. Eine echte IP-Sperre kann deshalb weiterhin verhindern, dass ein Rezept importiert wird. Browserfehler führen zu einer englischen Fehlermeldung beziehungsweise einem weiterhin bearbeitbaren Teilentwurf.
+
+
+## Startfehler: `$PORT` is not a valid integer
+
+Bei Docker-Deployments führt Railway einen benutzerdefinierten Start Command ohne Shell-Expansion aus. Ein noch eingetragener Befehl `uvicorn ... --port $PORT` überschreibt den Start aus dem Dockerfile und übergibt Uvicorn deshalb wörtlich `$PORT`.
+
+Der Dockerfile startet nun `python -m app.start`. Das Skript liest `PORT` direkt aus der Umgebung. Nach dem Push im Backend-Dienst unter Settings → Deploy → Custom Start Command den alten Befehl entfernen, damit der Dockerfile-Standard verwendet wird; alternativ `python -m app.start` eintragen. Danach neu deployen. Ein Code-Push allein entfernt einen bestehenden Railway-Override nicht.
+
+Zum sofortigen Wiederanlauf mit dem bereits vorhandenen Image lässt sich stattdessen dieser Start Command verwenden:
+
+```sh
+/bin/sh -c 'exec uvicorn app.main:app --host 0.0.0.0 --port "$PORT"'
+```
+
+Dann übernimmt die explizite Shell die Expansion des Ports. Diese Korrektur wurde auf Wunsch ohne Testlauf oder Live-Deployment vorgenommen.
