@@ -2,7 +2,7 @@ import { AuthSessionExpiredError, getShoppingItems, ShoppingItem } from "./api";
 import { removeToken } from "./auth";
 import { shoppingDraft } from "./groceries.mjs";
 
-type Draft = { name: string; quantity: string; icon_key: string };
+type Draft = { name: string; quantity: string; icon_key: string; original?: string; preparation?: string; merge_confirmed?: boolean; keep_separate?: boolean };
 type Operation = { operation_id: string; kind: "add" | "batch" | "update" | "delete"; items?: Draft[]; target_id?: number; target_ref?: string; target_index?: number; changes?: { name?: string; quantity?: string; completed?: boolean }; temporary_id?: number; created_at?: number };
 const CACHE = "recipe-shopping-cache-v2", QUEUE = "recipe-shopping-operation-v2-";
 let running: Promise<void> | null = null;
@@ -21,7 +21,7 @@ function emit() { window.dispatchEvent(new Event(shoppingEvent)); }
 function project(items: ShoppingItem[], queue: Operation[]) {
   for (const op of queue) {
     if (op.kind === "add" || op.kind === "batch") {
-      for (const [index, item] of (op.items || []).entries()) items = [{ ...item, id: (op.temporary_id || -1) - index, completed: false, updated_at: new Date().toISOString() }, ...items];
+      for (const [index, item] of (op.items || []).entries()) items = [{ ...item, source_lines: item.original ? [item.original] : [], id: (op.temporary_id || -1) - index, completed: false, updated_at: new Date().toISOString() }, ...items];
     } else {
       const id = op.target_id;
       if (op.kind === "delete") items = items.filter((item) => item.id !== id);

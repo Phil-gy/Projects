@@ -5,7 +5,7 @@ import ShoppingEditor from "@/components/ShoppingEditor";
 import Navigation from "@/components/Navigation";
 import { useShopping } from "@/lib/use-shopping";
 import { queueChange, queueProduct, syncShopping } from "@/lib/shopping-store";
-import { productImage, searchProducts } from "@/lib/groceries.mjs";
+import { productImage, searchProducts, groupByDepartment, isBeni } from "@/lib/groceries.mjs";
 import { ShoppingItem } from "@/lib/api";
 import "./shopping.css";
 
@@ -22,7 +22,7 @@ export default function ShoppingListPage() {
   function tile(item: ShoppingItem) {
     return <article className="shoppingTileWrap" key={item.id}>
       <button className={`shoppingTile ${item.completed ? "boughtTile" : "neededTile"}`} onClick={() => safely(() => { queueChange(item.id, { completed: !item.completed }); setUndo(item.completed ? null : item); })} aria-label={`${item.name}: ${item.completed ? "put back on the list" : "bought"}`}>
-        <img src={productImage(item.icon_key, item.name)} width={56} height={56} alt="" /><span className="tileName">{item.name}</span><span className="tileQuantity">{item.quantity || (item.completed ? "Buy again" : "Still to get")}</span>
+        <img src={productImage(item.icon_key, item.name)} className={isBeni(item.name) ? "beniPhoto" : undefined} width={56} height={56} alt="" /><span className="tileName">{item.name}</span><span className="tileQuantity">{item.quantity || (item.completed ? "Buy again" : "Still to get")}</span>
       </button>
       <button className="tileEdit" aria-label={`Edit ${item.name}`} onClick={() => setEditing({ ...item })}>Edit</button>
     </article>;
@@ -38,9 +38,9 @@ export default function ShoppingListPage() {
       {error && <div className="shoppingError" role="alert"><p>{error}</p><button onClick={() => { void syncShopping().then(() => setError("")).catch((reason) => setError(String(reason.message))); }}>Try again</button></div>}
       <div className="shoppingListHeading"><h2>Still to get</h2><span>{loading && !items.length ? "Loading list…" : "Tap to tick off"}</span></div>
       {!needed.length && <div className="shoppingEmpty"><img src="/groceries/basket.svg" width={56} height={56} alt="" /><p>{bought.length ? "All in the bag!" : "Add your first product above."}</p></div>}
-      <div className="shoppingGrid">{needed.map(tile)}</div>
-      {bought.length > 0 && <details className="shoppingBought"><summary>Bought · {bought.length}</summary><p>Tap an item to put it back on your list.</p><div className="shoppingGrid">{bought.map(tile)}</div><button className="secondaryButton" onClick={() => safely(() => { bought.forEach((item) => queueChange(item.id, undefined, true)); setUndo(null); })}>Clear bought items</button></details>}
-      <section className="shoppingCatalog"><button className="catalogHeading" aria-expanded={catalog} onClick={() => setCatalog(!catalog)}>Browse products <span>{catalog ? "−" : "+"}</span></button>{(catalog || query.trim()) && <div className="shoppingGrid catalogGrid">{searchProducts(query).map((product) => <button key={product.id} className="shoppingTile catalogTile" onClick={() => add(product.name)}><img src={productImage(product.id)} width={56} height={56} alt="" /><span className="tileName">{product.name}</span><span className="tileQuantity">+ Add</span></button>)}</div>}</section>
+      {groupByDepartment(needed).map((group) => <section className="shoppingGroup" key={group.key} aria-label={group.label}><h3>{group.label} <small>{group.items.length}</small></h3><div className="shoppingGrid">{group.items.map(tile)}</div></section>)}
+      {bought.length > 0 && <details className="shoppingBought"><summary>Bought · {bought.length}</summary><p>Tap an item to put it back on your list.</p>{groupByDepartment(bought).map((group) => <section className="shoppingGroup" key={group.key}><h3>{group.label}</h3><div className="shoppingGrid">{group.items.map(tile)}</div></section>)}<button className="secondaryButton" onClick={() => safely(() => { bought.forEach((item) => queueChange(item.id, undefined, true)); setUndo(null); })}>Clear bought items</button></details>}
+      <section className="shoppingCatalog"><button className="catalogHeading" aria-expanded={catalog} onClick={() => setCatalog(!catalog)}>Browse products <span>{catalog ? "−" : "+"}</span></button>{(catalog || query.trim()) && <div>{groupByDepartment(searchProducts(query)).map((group) => <section className="shoppingGroup" key={group.key}><h3>{group.label}</h3><div className="shoppingGrid catalogGrid">{group.items.map((product) => <button key={product.id} className="shoppingTile catalogTile" onClick={() => add(product.name)}><img src={productImage(product.id)} width={56} height={56} alt="" /><span className="tileName">{product.name}</span><span className="tileQuantity">+ Add</span></button>)}</div></section>)}</div>}</section>
       <footer className="shoppingFooter"><span>Plan together. Shop with ease.</span><a href="/groceries/ATTRIBUTION.md" target="_blank" rel="noreferrer">Illustrations: Twemoji · CC BY 4.0</a></footer>
     </>}
   </div>

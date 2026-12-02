@@ -3,13 +3,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePersistentState } from "@/lib/use-persistent-state";
-import { ingredientShoppingDraft } from "@/lib/ingredient-shopping.mjs";
-import { queueProducts } from "@/lib/shopping-store";
-import { isLoggedIn } from "@/lib/auth";
+import IngredientTransfer from "@/components/IngredientTransfer";
+import type { StructuredIngredient } from "@/lib/api";
 import { scaleIngredient } from "@/lib/amounts.mjs";
 import { detectServings } from "@/lib/recipe-browse.mjs";
 
-type PortionCalculatorProps = { ingredients: string[]; servings?: string | null; recipeId: number };
+type PortionCalculatorProps = { ingredients: string[]; structuredIngredients?: StructuredIngredient[]; servings?: string | null; recipeId: number };
 
 function positiveNumber(value: string): number | null {
   if (!/^\d+(?:[.,]\d+)?$/.test(value.trim())) return null;
@@ -17,7 +16,7 @@ function positiveNumber(value: string): number | null {
   return Number.isFinite(number) && number > 0 ? number : null;
 }
 
-export default function PortionCalculator({ ingredients, servings, recipeId }: PortionCalculatorProps) {
+export default function PortionCalculator({ ingredients, structuredIngredients, servings, recipeId }: PortionCalculatorProps) {
   const detected = detectServings(servings);
   const fingerprint = JSON.stringify([servings, ingredients]);
   const [progress, setProgress, ready, storageError] = usePersistentState(`recipe-portions-${recipeId}`, { fingerprint, original: detected == null ? "" : String(detected), wanted: detected == null ? "" : String(detected), checked: [] as number[], selected: [] as number[], selecting: false });
@@ -27,9 +26,7 @@ export default function PortionCalculator({ ingredients, servings, recipeId }: P
   const setOriginal = (value: string) => setProgress({ ...current, original: value });
   const setWanted = (value: string) => setProgress({ ...current, wanted: value });
   const selecting = current.selecting || false;
-  const selected = (current.selected || []).filter((index) => index >= 0 && index < ingredients.length);
   function setSelecting(value: boolean) { setProgress((previous) => ({ ...(previous.fingerprint === fingerprint ? previous : current), selecting: value })); }
-  function setSelected(value: number[] | ((previous: number[]) => number[])) { setProgress((previous) => { const valid = previous.fingerprint === fingerprint ? previous : current; return { ...valid, selected: typeof value === "function" ? value(valid.selected || []) : value }; }); }
   const [message, setMessage] = useState("");
   const base = positiveNumber(original);
   const target = positiveNumber(wanted);
@@ -72,16 +69,8 @@ export default function PortionCalculator({ ingredients, servings, recipeId }: P
         ))}
       </ul>
       {storageError && <p role="alert">{storageError}</p>}
-      <button type="button" className="secondaryButton" disabled={!ready} onClick={() => { setSelected(ingredients.map((_, index) => index)); setSelecting(!selecting); setMessage(""); }}>Add ingredients to shopping list</button>
-      {selecting && <div className="ingredientTransfer"><h3>What do you still need?</h3><p>Untick anything you already have. The amounts above will be added to your list.</p>
-        {scaled.map((line, index) => <label key={index}><input type="checkbox" checked={selected.includes(index)} onChange={() => setSelected((values) => values.includes(index) ? values.filter((value) => value !== index) : [...values, index])} />{line}</label>)}
-        <button className="primaryButton" type="button" disabled={!selected.length} onClick={() => {
-          if (!isLoggedIn()) { setMessage("Please log in first. Your selection will be saved."); return; }
-          try { queueProducts(selected.map((index) => ingredientShoppingDraft(scaled[index])), true); setMessage(`${selected.length} ingredients saved on this device. They will sync when connected.`); setSelecting(false); }
-          catch { setMessage("Could not save. Check your device storage and try again."); }
-        }}>Add {selected.length} ingredients</button>
-        {ready && !isLoggedIn() && <Link href={`/login?next=%2Frecipes%2F${recipeId}`}>Log in</Link>}
-      </div>}
+      <button type="button" className="secondaryButton" disabled={!ready} onClick={() => { setSelecting(!selecting); setMessage(""); }}>Add ingredients to shopping list</button>
+      {selecting && <IngredientTransfer key={`${fingerprint}-${factor}`} ingredients={ingredients} structured={structuredIngredients} factor={factor} recipeId={recipeId} onCancel={() => setSelecting(false)} onSaved={(value) => { setMessage(value); setSelecting(false); }} />}
       {message && <p role="status">{message} <Link href="/shopping-list">Open shopping list</Link></p>}
     </section>
   );

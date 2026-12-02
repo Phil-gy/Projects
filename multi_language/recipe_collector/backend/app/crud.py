@@ -3,6 +3,7 @@ from sqlmodel import Session, select
 
 from app.models import Recipe, RecipeImage, ImageDeletion
 from app.schemas import RecipeCreate, RecipeRead
+from app.ingredient_service import parse_ingredient
 from app.text_service import clean_text, normalize_entries, repair_encoding
 
 
@@ -90,6 +91,7 @@ def recipe_to_read(recipe: Recipe) -> RecipeRead:
         servings=clean_text(recipe.servings) if recipe.servings else None,
         total_time=recipe.total_time,
         ingredients=normalize_entries(json.loads(recipe.ingredients)),
+        structured_ingredients=[parse_ingredient(line) for line in normalize_entries(json.loads(recipe.ingredients))],
         instructions=normalize_entries(json.loads(recipe.instructions)),
         category=clean_text(recipe.category) if recipe.category else None,
         notes=repair_encoding(recipe.notes) if recipe.notes else recipe.notes,

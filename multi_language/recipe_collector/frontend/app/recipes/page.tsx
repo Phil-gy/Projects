@@ -4,13 +4,17 @@ import Link from "next/link";
 import Navigation from "@/components/Navigation";
 import { useEffect, useMemo, useState } from "react";
 import RecipeCard from "@/components/RecipeCard";
-import { getRecipes, Recipe } from "@/lib/api";
+import { getRecipes, Recipe, IngredientMatch } from "@/lib/api";
 import { isLoggedIn } from "@/lib/auth";
 import { categoryLabel, recipeCategory, readRecipeFilters, writeRecipeFilters } from "@/lib/recipe-browse.mjs";
+
+import CookWithIngredients from "@/components/CookWithIngredients";
 
 type SortOption = "default" | "best-rated" | "lowest-rated";
 
 export default function RecipesPage() {
+  const [pantry, setPantry] = useState<IngredientMatch[] | null>(null);
+  const [pantryReset, setPantryReset] = useState(0);
   const [maxTime, setMaxTime] = useState(0);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [favorites, setFavorites] = useState<number[]>([]);
@@ -88,17 +92,19 @@ export default function RecipesPage() {
     const filtered = recipes.filter((recipe) => {
       const category = recipeCategory(recipe.category);
       const text = [recipe.title, category, recipe.category, recipe.notes, recipe.servings, ...recipe.ingredients, ...recipe.instructions].filter(Boolean).join(" ").toLocaleLowerCase();
-      return (!favoritesOnly || favorites.includes(recipe.id)) && (!maxTime || (recipe.total_time != null && recipe.total_time <= maxTime)) && (selectedCategory === "All" || category === selectedCategory) && (!query || text.includes(query));
+      return (pantry === null || pantry.some((match) => match.recipe_id === recipe.id)) && (!favoritesOnly || favorites.includes(recipe.id)) && (!maxTime || (recipe.total_time != null && recipe.total_time <= maxTime)) && (selectedCategory === "All" || category === selectedCategory) && (!query || text.includes(query));
     });
     if (sortOption === "best-rated") filtered.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
     if (sortOption === "lowest-rated") filtered.sort((a, b) => (a.rating ?? Infinity) - (b.rating ?? Infinity));
     if (recentFirst) filtered.sort((a, b) => (recent[b.id] || "").localeCompare(recent[a.id] || ""));
+    if (pantry !== null) filtered.sort((a, b) => pantry.findIndex((match) => match.recipe_id === a.id) - pantry.findIndex((match) => match.recipe_id === b.id));
     return filtered;
-  }, [recipes, searchText, selectedCategory, sortOption, favoritesOnly, favorites, maxTime, recent, recentFirst]);
+  }, [recipes, searchText, selectedCategory, sortOption, favoritesOnly, favorites, maxTime, recent, recentFirst, pantry]);
 
   const activeFilters = Number(selectedCategory !== "All") + Number(sortOption !== "default") + Number(maxTime > 0) + Number(favoritesOnly) + Number(recentFirst);
-  const hasFilters = Boolean(searchText || activeFilters);
+  const hasFilters = Boolean(searchText || activeFilters || pantry !== null);
   function clearFilters() {
+    setPantry(null); setPantryReset((key) => key + 1);
     setSearchText("");
     setSelectedCategory("All");
     setSortOption("default"); setMaxTime(0); setFavoritesOnly(false); setRecentFirst(false);
@@ -147,13 +153,14 @@ export default function RecipesPage() {
         </div>
       </section>
 
+      <CookWithIngredients key={pantryReset} onResults={setPantry} />
       <div className="filterResultInfo" role="status">
         {!loading && !error && <p>{filteredRecipes.length} {filteredRecipes.length === 1 ? "Recipe" : "Recipes"}{hasFilters ? ` of ${recipes.length}` : " in your collection"}</p>}
         {hasFilters && <button className="clearFiltersButton" type="button" onClick={clearFilters}>Clear filters</button>}
       </div>
       {loading ? <div className="recipeGrid" aria-busy="true" aria-label="Loading recipes">{[0, 1, 2, 3].map((item) => <div key={item} className="recipeSkeleton" aria-hidden="true" />)}</div>
         : error ? <section className="emptyRecipesBox" role="alert"><h2>Couldn’t load your recipes</h2><p>Check your connection and try again.</p><button className="primaryButton" onClick={() => setRetry(retry + 1)}>Try again</button></section>
-        : filteredRecipes.length ? <section className="recipeGrid" aria-label="Recipes">{filteredRecipes.map((recipe) => <RecipeCard key={recipe.id} recipe={recipe} />)}</section>
+        : filteredRecipes.length ? <section className="recipeGrid" aria-label="Recipes">{filteredRecipes.map((recipe) => <div key={recipe.id}><RecipeCard recipe={recipe} />{pantry !== null && (() => { const match = pantry.find((item) => item.recipe_id === recipe.id)!; return <div className="pantryMatch"><strong>{match.matched.length} of {match.matched.length + match.missing.length} products available</strong><p>{match.missing.length ? `Missing: ${match.missing.join(", ")}` : "All products matched — check amounts."}</p>{match.uncertain.length > 0 && <details><summary>Review {match.uncertain.length} ingredient(s)</summary><ul>{match.uncertain.map((line, index) => <li key={index}>{line}</li>)}</ul></details>}</div>; })()}</div>)}</section>
         : <section className="emptyRecipesBox"><h2>{recipes.length ? "No matching recipes" : "Your collection starts here"}</h2><p>{recipes.length ? "Try another ingredient or clear your filters." : "Your saved recipes will appear here."}</p>{hasFilters ? <button className="primaryButton" onClick={clearFilters}>Clear filters</button> : admin && <Link href="/add" className="primaryButton">Add your first recipe</Link>}</section>}
     </main>
   );

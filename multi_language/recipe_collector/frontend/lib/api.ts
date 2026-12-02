@@ -1,3 +1,5 @@
+export type StructuredIngredient = { original: string; amount: string; unit: string; product: string; preparation: string; canonical_product: string; confidence: string; is_heading: boolean };
+export type IngredientMatch = { recipe_id: number; matched: string[]; missing: string[]; uncertain: string[]; score: number };
 import { removeToken } from "./auth";
 
 export type Recipe = {
@@ -7,6 +9,7 @@ export type Recipe = {
   image_url?: string | null;
   servings?: string | null;
   total_time?: number | null;
+  structured_ingredients?: StructuredIngredient[];
   ingredients: string[];
   instructions: string[];
   rating?: number | null;
@@ -33,6 +36,7 @@ export type RecipeDraft = {
 const API_BASE_URL = "/api/backend";
 
 export type ShoppingItem = {
+  source_lines?: string[];
   id: number;
   name: string;
   quantity: string;

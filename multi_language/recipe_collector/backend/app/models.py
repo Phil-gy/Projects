@@ -52,6 +52,8 @@ class ShoppingOperation(SQLModel, table=True):
 
 
 class ShoppingItem(SQLModel, table=True):
+    source_lines: str = "[]"
+    merge_review: bool = False
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(max_length=120)
     name_key: str = Field(max_length=240, unique=True, index=True)

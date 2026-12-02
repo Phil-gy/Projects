@@ -5,7 +5,7 @@ from app.auth import verify_admin_token
 from app.database import get_session
 from app.shopping_service import (
     ShoppingItemCreate, ShoppingItemUpdate, ShoppingItemRead,
-    list_items, add_item, set_completed, ShoppingBatch, batch_add, edit_item,
+    list_items, add_item, ShoppingBatch, batch_add, edit_item, shopping_transaction,
 )
 
 router = APIRouter(prefix="/shopping-items", tags=["Shopping list"], dependencies=[Depends(verify_admin_token)])
@@ -37,10 +37,10 @@ def add_shopping_batch(data: ShoppingBatch, session: Session = Depends(get_sessi
 @router.delete("/{item_id}")
 def delete_shopping_item(item_id: int, session: Session = Depends(get_session)):
     from app.models import ShoppingItem
-    item = session.get(ShoppingItem, item_id)
-    if item:
-        session.delete(item)
-        session.commit()
+    with shopping_transaction(session):
+        item = session.get(ShoppingItem, item_id)
+        if item:
+            session.delete(item)
     return {"ok": True}
 
 
@@ -74,34 +74,27 @@ class SyncOperation(BaseModel):
 
 @router.post("/sync")
 def sync_operation(data: SyncOperation, session: Session = Depends(get_session)):
-    from sqlalchemy import text
-    if session.bind.dialect.name == "postgresql":
-        session.exec(text("SELECT pg_advisory_xact_lock(724032)"))
-    done = session.get(ShoppingOperation, data.operation_id)
-    if done:
-        return {"items": [ShoppingItemRead.model_validate(item, from_attributes=True) for item in list_items(session)], "resolved_id": done.result_id, "resolved_ids": json.loads(done.resolved_ids)}
-    target = data.target_id
-    if data.target_ref:
-        dependency = session.get(ShoppingOperation, data.target_ref)
-        references = json.loads(dependency.resolved_ids) if dependency else []
-        if data.target_index >= len(references):
-            raise HTTPException(409, "The previous change has not synced yet.")
-        target = references[data.target_index]
-    if data.kind in ("add", "batch"):
-        batch_add(session, ShoppingBatch(operation_id=data.operation_id, items=data.items, replace=data.kind == "add"))
-    else:
-        if target is None:
-            raise HTTPException(422, "Item is missing.")
-        if data.kind == "update":
-            if data.changes is None:
-                raise HTTPException(422, "Change is missing.")
-            edit_item(session, target, data.changes)
-        else:
-            item = session.get(ShoppingItem, target)
-            if item:
-                session.delete(item)
-                session.commit()
-        session.add(ShoppingOperation(operation_id=data.operation_id, result_id=target, created_at=time.time()))
-        session.commit()
-    done = session.get(ShoppingOperation, data.operation_id)
-    return {"items": [ShoppingItemRead.model_validate(item, from_attributes=True) for item in list_items(session)], "resolved_id": done.result_id, "resolved_ids": json.loads(done.resolved_ids)}
+    with shopping_transaction(session):
+        done = session.get(ShoppingOperation, data.operation_id)
+        if not done:
+            target = data.target_id
+            if data.target_ref:
+                dependency = session.get(ShoppingOperation, data.target_ref)
+                references = json.loads(dependency.resolved_ids) if dependency else []
+                if data.target_index >= len(references):
+                    raise HTTPException(409, "The previous change has not synced yet.")
+                target = references[data.target_index]
+            if data.kind in ("add", "batch"):
+                batch_add(session, ShoppingBatch(operation_id=data.operation_id, items=data.items, replace=data.kind == "add"), commit=False)
+            else:
+                if data.kind == "update":
+                    edit_item(session, target, data.changes, commit=False)
+                else:
+                    item = session.get(ShoppingItem, target)
+                    if item:
+                        session.delete(item)
+                session.add(ShoppingOperation(operation_id=data.operation_id, result_id=target, created_at=time.time()))
+            session.flush()
+            done = session.get(ShoppingOperation, data.operation_id)
+        result = {"items": [ShoppingItemRead.model_validate(item, from_attributes=True) for item in list_items(session)], "resolved_id": done.result_id, "resolved_ids": json.loads(done.resolved_ids)}
+    return result

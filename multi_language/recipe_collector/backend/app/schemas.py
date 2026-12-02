@@ -54,7 +54,31 @@ class RecipeDraft(RecipeCreate):
     instructions: list[str] = Field(default_factory=list, max_length=500)
 
 
+class StructuredIngredient(BaseModel):
+    original: str
+    amount: str
+    unit: str
+    product: str
+    preparation: str
+    canonical_product: str
+    confidence: str
+    is_heading: bool
+
+
+class AvailableIngredients(BaseModel):
+    ingredients: list[str] = Field(min_length=1, max_length=100)
+
+    @field_validator("ingredients")
+    @classmethod
+    def clean_ingredients(cls, values):
+        values = [value.strip() for value in values]
+        if any(not value or len(value) > 120 for value in values):
+            raise ValueError("Enter between 1 and 120 characters per ingredient.")
+        return values
+
+
 class RecipeRead(BaseModel):
+    structured_ingredients: list[StructuredIngredient] = Field(default_factory=list)
     id: int
     title: str
     source_url: str

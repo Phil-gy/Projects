@@ -12,6 +12,7 @@ from sqlmodel import Session
 
 from app.database import create_db_and_tables, get_session, migrate_database
 from app.schemas import (
+    AvailableIngredients,
     RecipeCreate,
     RecipeDraft,
     RecipeRead,
@@ -103,6 +104,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.post("/recipes/match-ingredients")
+def recipes_for_ingredients(request: AvailableIngredients, session: Session = Depends(get_session)):
+    from app.ingredient_service import match_recipes
+    return match_recipes([recipe_to_read(recipe) for recipe in get_all_recipes(session)], request.ingredients)
 
 
 @app.get("/")

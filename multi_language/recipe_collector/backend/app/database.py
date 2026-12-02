@@ -63,6 +63,12 @@ def migrate_database():
             if "resolved_ids" not in operation_columns:
                 connection.execute(text("ALTER TABLE shoppingoperation ADD COLUMN resolved_ids VARCHAR NOT NULL DEFAULT '[]'"))
 
+        if inspect(connection).has_table("shoppingitem"):
+            columns = {column["name"] for column in inspect(connection).get_columns("shoppingitem")}
+            if "source_lines" not in columns:
+                connection.execute(text("ALTER TABLE shoppingitem ADD COLUMN source_lines VARCHAR NOT NULL DEFAULT '[]'"))
+            if "merge_review" not in columns:
+                connection.execute(text("ALTER TABLE shoppingitem ADD COLUMN merge_review BOOLEAN NOT NULL DEFAULT FALSE"))
 
 
 def get_session():

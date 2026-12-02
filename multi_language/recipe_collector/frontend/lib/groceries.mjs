@@ -92,7 +92,15 @@ export function productForItem(key, name = "") {
 
 /** @param {string} key @param {string} name */
 export function productImage(key, name = "") {
+  if (isBeni(name)) return "/groceries/beni.webp";
   return `/groceries/${productForItem(key, name)?.id ?? "basket"}.svg`;
+}
+
+/** Hidden photo: match only the entered name, never a stale artwork key.
+ * @param {string} name
+ */
+export function isBeni(name) {
+  return normalizeProductName(name) === "beni";
 }
 
 /** @param {string} name @param {string} quantity */
@@ -101,4 +109,13 @@ export function shoppingDraft(name, quantity) {
   const product = findProduct(cleanName);
   // Keep the user's exact product (e.g. oat milk); aliases select artwork, not a substitute.
   return { name: cleanName, quantity: quantity.trim(), icon_key: product?.id ?? "basket" };
+}
+
+/** Supermarket order; artwork classification never determines ingredient equivalence.
+ * @template {{name: string, icon_key?: string, category?: string}} T
+ * @param {T[]} items
+ */
+export function groupByDepartment(items) {
+  const departments = [["Produce", "Fruit & vegetables"], ["Fridge", "Chilled & fresh"], ["Cupboard", "Pantry"], ["Drinks", "Drinks"], ["Household", "Household"], ["Other", "Other"]];
+  return departments.map(([key, label]) => ({ key, label, items: items.filter((item) => (item.category || findProduct(item.name)?.category || productForItem(item.icon_key || "", item.name)?.category || "Other") === key) })).filter((group) => group.items.length);
 }

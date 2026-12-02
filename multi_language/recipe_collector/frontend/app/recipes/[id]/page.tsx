@@ -450,7 +450,7 @@ export default function RecipeDetailPage() {
 
           {!isEditing ? (
             <>
-            <PortionCalculator
+            <PortionCalculator structuredIngredients={recipe.structured_ingredients}
             key={recipe.id}
             recipeId={recipe.id}
             ingredients={recipe.ingredients}

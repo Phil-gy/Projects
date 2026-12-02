@@ -196,3 +196,27 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .editDialog::backdrop { background: #16231db3; }
 .editDialog { border: 1px solid #d5dccb; margin: auto; }
 .editDialog form > label { display: block; margin: 18px 0; }
+
+/* Ingredient tools share the existing warm palette and stack on phones. */
+.pantryFinder { margin: 20px 0; padding: 18px; border: 1px solid #e5dfd4; border-radius: 18px; background: #fffdf8; }
+.pantryFinder > summary { cursor: pointer; font-weight: 700; min-height: 32px; }
+.pantryFinder form { margin-top: 16px; }
+.pantryFinder textarea { width: 100%; box-sizing: border-box; resize: vertical; font-size: 16px; }
+.pantryFinder p, .pantryMatch p { color: #59615e; line-height: 1.5; }
+.pantryMatch { padding: 14px; background: #f0f3eb; border-radius: 0 0 14px 14px; overflow-wrap: anywhere; }
+.ingredientReview { min-width: 0; margin: 16px 0; padding: 14px; border: 1px solid #ddd6ca; border-radius: 12px; }
+.ingredientReview legend { padding: 0 6px; }
+.ingredientOriginal { font-size: .9rem; color: #616761; overflow-wrap: anywhere; }
+.ingredientFields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ingredientFields label { display: grid; gap: 6px; min-width: 0; }
+.ingredientFields input { width: 100%; box-sizing: border-box; font-size: 16px; min-height: 44px; }
+.ingredientProductField { grid-column: 1 / -1; }
+.mergeChoice { margin-top: 14px; padding: 10px; background: #fff3da; border-radius: 8px; line-height: 1.5; }
+.ingredientTransfer .buttonGroup { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 480px) { .pantryFinder { padding: 14px; } .ingredientReview { padding: 10px; } .ingredientTransfer .buttonGroup > button { width: 100%; } }
+
+.ingredientFields input { height: auto; }
+.ingredientTransfer .ingredientFields label { display: grid; gap: 6px; padding: 0; align-items: start; }
+.pantryFinder { max-width: 100%; box-sizing: border-box; }
+.pantryFinder summary { padding: 6px 0; }
+.pantryMatch ul { padding-left: 20px; }

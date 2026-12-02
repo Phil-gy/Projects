@@ -41,3 +41,14 @@ npm run build
 `API_BASE_URL` zeigt auf das Backend. Die genaue Railway-Konfiguration, Backup-Befehle, Grenzen der Offline-Nutzung und Aktivierung des vorbereiteten GitHub-Workflows stehen in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 Für den zusätzlichen Browserimport Chromium installieren (`python -m playwright install chromium`) oder den neuen Backend-Dockerfile verwenden. Details und Hosting-Anforderungen stehen in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+
+### Shopping departments and ingredient matching
+
+The interface remains English. Shopping items keep their entered names and are grouped into Fruit & vegetables, Chilled & fresh, Pantry, Drinks, Household and Other. Unknown products remain visible in Other.
+
+On Recipes, **Cook with what you have** accepts comma- or newline-separated German and English product names. Results show matched and missing products, ranked by coverage. It compares ingredient identity, not available quantities; milk and oat milk remain distinct. Ambiguous recipe lines are shown for review.
+
+Recipe responses include derived `structured_ingredients` (amount, unit, product, preparation, original and confidence). Stored recipe ingredient text is preserved. The shopping transfer preview allows corrections and scales the amount to the selected portions. Uncertain or edited products require an explicit opt-in before merging. Incompatible units remain separate even after confirmation. Original lines and preparation notes are available in the shopping item editor. Preview edits and selections survive a login round trip on the same device.
+
+Shopping sync serializes writes and saves each change together with its operation acknowledgement in one transaction. Retrying an acknowledged operation does not apply its quantities twice. Startup migrations add shopping provenance/review columns without rewriting recipes or removing existing list entries. Deploy the backend before the frontend so the new matching endpoint and metadata are available.
