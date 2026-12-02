@@ -36,3 +36,13 @@ class LoginAttempt(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     client: str = Field(index=True)
     created_at: float = Field(index=True)
+
+
+class ShoppingItem(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = Field(max_length=120)
+    name_key: str = Field(max_length=240, unique=True, index=True)
+    quantity: str = Field(default="", max_length=80)
+    icon_key: str = Field(default="basket", max_length=40)
+    completed: bool = Field(default=False, index=True)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)

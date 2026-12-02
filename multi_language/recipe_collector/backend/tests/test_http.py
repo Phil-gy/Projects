@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch, MagicMock
 
-from app.http_service import fetch_html, public_target, MAX_BYTES
+from app.http_service import fetch_html, public_target, MAX_BYTES, WebsiteHTTPError
 
 
 def addresses(ip):
@@ -47,6 +47,18 @@ class FetchTests(unittest.TestCase):
         pool_type.return_value.urlopen.return_value = response
         with self.assertRaises(ValueError):
             fetch_html("https://example.com/")
+
+    @patch("app.http_service.socket.getaddrinfo", return_value=addresses("93.184.216.34"))
+    @patch("app.http_service.urllib3.HTTPSConnectionPool")
+    def test_403_is_typed_for_bounded_site_fallback(self, pool_type, _):
+        response = MagicMock(status=403, headers={})
+        pool_type.return_value.urlopen.return_value = response
+        with self.assertRaises(WebsiteHTTPError) as error:
+            fetch_html("https://example.com/")
+        self.assertEqual(error.exception.status_code, 403)
+        response.read.assert_not_called()
+        response.close.assert_called_once()
+        pool_type.return_value.close.assert_called_once()
 
 
 if __name__ == "__main__":

@@ -89,6 +89,9 @@ export default function HomePage() {
             >
               Random Recipe
             </button>
+            <Link href="/shopping-list" className="shoppingButton">
+              Shopping list
+            </Link>
           </div>
 
           <div className="featureGrid">

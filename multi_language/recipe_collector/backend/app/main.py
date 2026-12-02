@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager, suppress
 import cloudinary
 import cloudinary.uploader
 
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Request
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session
 
@@ -19,15 +19,21 @@ from app.schemas import (
     LoginRequest,
     LoginResponse,
     RecipeImageRead,
+    RecipeTextImport,
 )
-from app.scraper_service import scrape_recipe_from_url
+from app.scraper_service import scrape_recipe_from_url, scrape_recipe_from_html
+from app.text_service import decode_html
+from app.http_service import MAX_BYTES
+from app.text_import_service import recipe_from_text
+from app.unit_service import add_unit_conversion_suggestions
 from app.auth import create_admin_token, check_password, verify_admin_token
+from app.shopping_routes import router as shopping_router
 from app.config import validate_auth_config
 from app.image_service import process_image_deletions
 from app.login_service import record_login_attempt
 from app.database import engine
 from app.models import ImageDeletion
-from pydantic import ValidationError
+from pydantic import ValidationError, HttpUrl
 from app.crud import (
     create_recipe,
     get_all_recipes,
@@ -73,6 +79,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Recipe Collector API", lifespan=lifespan)
+app.include_router(shopping_router)
 
 cloudinary.config(
     cloud_name=os.getenv("CLOUDINARY_CLOUD_NAME"),
@@ -131,6 +138,35 @@ def scrape_recipe(
             status_code=400,
             detail=str(error) if isinstance(error, ValueError) else "Could not import this recipe. Please add it manually.",
         )
+
+
+@app.post("/recipes/import-text", response_model=RecipeDraft)
+def import_recipe_text(request: RecipeTextImport, _: bool = Depends(verify_admin_token)):
+    try:
+        return RecipeDraft.model_validate(add_unit_conversion_suggestions(recipe_from_text(request.text, str(request.url))))
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+
+
+@app.post("/recipes/import-html", response_model=RecipeDraft)
+def import_recipe_html(
+    source_url: HttpUrl = Form(...),
+    file: UploadFile = File(...),
+    _: bool = Depends(verify_admin_token),
+):
+    if not file.filename or not file.filename.lower().endswith((".html", ".htm")):
+        raise HTTPException(400, "Please select a saved HTML page (.html or .htm).")
+    content = file.file.read(MAX_BYTES + 1)
+    if not content or len(content) > MAX_BYTES:
+        raise HTTPException(400, "Saved pages must be nonempty and no larger than 5 MB.")
+    try:
+        # Parsing only: scripts, images, links and other uploaded content are never executed or fetched.
+        return RecipeDraft.model_validate(scrape_recipe_from_html(decode_html(content), str(source_url)))
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+    except Exception:
+        logger.exception("Saved-page import failed")
+        raise HTTPException(400, "This page could not be imported. Please try the website's print view or add the recipe manually.")
 
 
 @app.post("/recipes", response_model=RecipeRead)

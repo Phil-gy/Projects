@@ -7,6 +7,8 @@ import {
   AuthSessionExpiredError,
   RecipeDraft,
   scrapeRecipe,
+  importRecipeHtml,
+  importRecipeText,
   saveRecipe,
 } from "@/lib/api";
 import { isLoggedIn } from "@/lib/auth";
@@ -49,6 +51,9 @@ export default function AddRecipePage() {
   const [draft, setDraft] = useState<RecipeDraft | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [importError, setImportError] = useState("");
+  const [htmlFile, setHtmlFile] = useState<File | null>(null);
+  const [recipeText, setRecipeText] = useState("");
 
   function redirectToLogin(nextPath?: string) {
     const fallbackPath =
@@ -107,6 +112,7 @@ export default function AddRecipePage() {
     }
 
     try {
+      setImportError("");
       setLoading(true);
       const scrapedRecipe = await scrapeRecipe(url.trim());
       setDraft(scrapedRecipe);
@@ -117,11 +123,36 @@ export default function AddRecipePage() {
         return;
       }
 
-      alert(
+      setImportError(
         error instanceof Error
           ? error.message
           : "Recipe could not be scraped."
       );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleHtmlImport() {
+    if (!htmlFile || loading) return;
+    try {
+      const source = new URL(url.trim());
+      if (!["http:", "https:"].includes(source.protocol)) throw new Error();
+    } catch {
+      setImportError("Enter the original recipe URL above before importing a saved page.");
+      return;
+    }
+    if (htmlFile.size === 0 || htmlFile.size > 5 * 1024 * 1024) {
+      setImportError("Please select a nonempty HTML file no larger than 5 MB.");
+      return;
+    }
+    setLoading(true);
+    setImportError("");
+    try {
+      setDraft(await importRecipeHtml(url.trim(), htmlFile));
+    } catch (error) {
+      if (handleAuthError(error, url.trim())) return;
+      setImportError(error instanceof Error ? error.message : "Could not import this saved page.");
     } finally {
       setLoading(false);
     }
@@ -132,6 +163,20 @@ export default function AddRecipePage() {
       ...emptyRecipe,
       source_url: url.trim() || "Manual recipe",
     });
+  }
+
+  async function handleTextImport() {
+    if (loading || !recipeText.trim()) return;
+    setLoading(true);
+    setImportError("");
+    try {
+      setDraft(await importRecipeText(url.trim(), recipeText));
+    } catch (error) {
+      if (handleAuthError(error, url.trim())) return;
+      setImportError(error instanceof Error ? error.message : "Could not import the text.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   function updateDraftField(field: keyof RecipeDraft, value: string) {
@@ -256,8 +301,11 @@ export default function AddRecipePage() {
             recipe manually.
           </p>
 
-          <label className="formLabel">Recipe URL</label>
+          <label htmlFor="import-recipe-url" className="formLabel">Recipe URL</label>
           <input
+            id="import-recipe-url"
+            type="url"
+            inputMode="url"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             placeholder="https://example.com/my-recipe"
@@ -267,7 +315,7 @@ export default function AddRecipePage() {
           <div className="recipeActionRow">
             <button
               onClick={handleScrape}
-              disabled={loading || !url.trim()}
+              disabled={loading || saving || !url.trim()}
               className="primaryButton"
             >
               {loading ? "Scraping..." : "Scrape Recipe"}
@@ -275,12 +323,27 @@ export default function AddRecipePage() {
 
             <button
               onClick={handleManualRecipe}
+              disabled={loading || saving}
               className="secondaryButton"
               type="button"
             >
               Write recipe manually
             </button>
           </div>
+          {importError && <p className="importError" role="alert">{importError}</p>}
+          <details className="savedPageImport" open={importError ? true : undefined}>
+            <summary>Website blocking the import? More ways to import</summary>
+            <h3>On your phone: paste the recipe</h3>
+            <p>Copy the title, ingredients and method from the recipe page and paste them below. Include the headings Ingredients/Zutaten and Instructions/Zubereitung, with one ingredient or step per line. Review the draft before saving.</p>
+            <label htmlFor="pasted-recipe" className="formLabel">Recipe text</label>
+            <textarea id="pasted-recipe" className="textArea" rows={8} maxLength={200000} value={recipeText} onChange={(event) => setRecipeText(event.target.value)} placeholder={"Recipe title\n\nIngredients\n200 g flour\n\nInstructions\nMix and bake."} />
+            <button type="button" className="secondaryButton" disabled={!recipeText.trim() || !url.trim() || loading || saving} onClick={handleTextImport}>Create draft from text</button>
+            <h3>On a computer: import a saved page</h3>
+            <p>Open the recipe in your browser and wait until the ingredients and steps appear. On a computer, save the page as HTML (Ctrl+S or Cmd+S), then upload that HTML file here. Keep the original URL above. PDF files and screenshots are not supported.</p>
+            <label htmlFor="saved-recipe-page" className="formLabel">Saved recipe page</label>
+            <input id="saved-recipe-page" type="file" accept=".html,.htm,text/html" disabled={loading || saving} onChange={(event) => setHtmlFile(event.target.files?.[0] ?? null)} />
+            <button type="button" className="secondaryButton" disabled={!htmlFile || loading || saving || !url.trim()} onClick={handleHtmlImport}>{loading ? "Importing..." : "Import saved page"}</button>
+          </details>
         </div>
 
         {draft && (

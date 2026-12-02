@@ -1,5 +1,16 @@
 # Railway deployment
 
+## Shared shopping list
+
+Deploy both frontend and backend for `/shopping-list`. No new secrets or paid services are required.
+The existing startup table creation creates `shoppingitem` automatically. Use the same persistent PostgreSQL database as the recipes.
+All shopping-list reads and changes require the existing admin login, so the list is not public. Both phones share the same list.
+Changes save to the backend immediately; the screen refreshes every 15 seconds while visible and when you return to it. An internet connection is required to save changes; failed changes are rolled back and shown as an error.
+Tapping a product moves it to “In the bag”. Undo or tapping a bought product restores it; items are not permanently deleted.
+The product illustrations are unmodified Twemoji 14.0.2 SVG assets stored locally in `frontend/public/groceries`, with attribution and the CC BY 4.0 license included.
+
+The project `.gitignore` excludes local secrets, databases, dependency directories, build output, caches, logs, backups and private keys. Environment examples, application code, tests, lockfiles and public illustration assets remain eligible for Git. Existing tracked files were checked separately; ignore rules alone do not untrack files.
+
 Run checks before pushing, using Node 22 and a Python environment with the backend requirements installed.
 
 ```powershell

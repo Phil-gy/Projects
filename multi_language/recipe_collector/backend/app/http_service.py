@@ -10,6 +10,18 @@ from app.text_service import decode_html
 MAX_BYTES = 5 * 1024 * 1024
 
 
+class WebsiteHTTPError(ValueError):
+    def __init__(self, status_code: int):
+        self.status_code = status_code
+        if status_code in {401, 403}:
+            message = "This website blocks automatic imports. Open it in your browser and import a saved HTML page below."
+        elif status_code == 429:
+            message = "This website is rate-limiting imports. Please wait before trying again, or import a saved HTML page."
+        else:
+            message = f"The website returned HTTP {status_code}. Try importing a saved HTML page instead."
+        super().__init__(message)
+
+
 def public_target(url: str) -> tuple[str, str, int, str]:
     parsed = urlsplit(url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
@@ -43,8 +55,9 @@ def fetch_html(url: str) -> str:
             pool = urllib3.HTTPConnectionPool(**options)
         response = None
         try:
-            response = pool.urlopen("GET", path, headers={"Host": host_header, "User-Agent": "RecipeCollector/1.0",
-                                    "Accept": "text/html,application/xhtml+xml", "Accept-Encoding": "identity"},
+            response = pool.urlopen("GET", path, headers={"Host": host_header,
+                                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                                    "Accept": "text/html,application/xhtml+xml", "Accept-Language": "de-DE,de;q=0.9,en;q=0.8", "Accept-Encoding": "identity"},
                                     redirect=False, retries=False, preload_content=False)
             if response.status in {301, 302, 303, 307, 308}:
                 location = response.headers.get("Location")
@@ -53,7 +66,7 @@ def fetch_html(url: str) -> str:
                 url = urljoin(url, location)
                 continue
             if response.status >= 400:
-                raise ValueError(f"The website returned HTTP {response.status}. Please add the recipe manually if it blocks imports.")
+                raise WebsiteHTTPError(response.status)
             content_type = response.headers.get("Content-Type", "").lower()
             if content_type and not any(kind in content_type for kind in ("text/html", "application/xhtml+xml")):
                 raise ValueError("The URL does not point to an HTML page.")

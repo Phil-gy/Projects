@@ -76,6 +76,11 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
 
+class RecipeTextImport(BaseModel):
+    url: HttpUrl
+    text: str = Field(min_length=1, max_length=200000)
+
+
 class LoginResponse(BaseModel):
     token: str
 

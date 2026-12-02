@@ -7,6 +7,7 @@ export default function Navigation() {
       <div className="navLinks">
         <Link href="/add">Add</Link>
         <Link href="/recipes">Recipes</Link>
+        <Link href="/shopping-list">List</Link>
       </div>
     </nav>
   );

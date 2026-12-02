@@ -36,8 +36,8 @@ export default function LoginPage() {
         <h1>Login</h1>
 
         <p className="subtitle">
-          Login is only needed to add, edit or delete recipes. Everyone can
-          still view the recipe collection.
+          Log in to add, edit or delete recipes and use your shared shopping
+          list. Everyone can still browse the recipe collection.
         </p>
 
         <label htmlFor="admin-password" className="formLabel">Admin password</label>

@@ -1,4 +1,16 @@
 /* Collection and cooking screens: compact by default, comfortable on touch screens. */
+.shoppingButton { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 24px; border: 1px solid #c9d6c6; border-radius: 16px; background: #e8eee2; color: #314831; font-weight: 800; }
+.shoppingButton:hover { background: #dce7d4; }
+@media (max-width: 700px) { .buttonGroup { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .buttonGroup > * { min-width: 0; padding: 12px; font-size: 14px; } }
+.savedPageImport { margin-top: 24px; padding: 16px; border: 1px solid #e8e1d7; border-radius: 16px; background: #fffaf3; }
+.savedPageImport summary { min-height: 44px; cursor: pointer; font-weight: 700; line-height: 1.5; }
+.savedPageImport p { color: #665a4d; font-size: 15px; line-height: 1.6; }
+.savedPageImport input[type="file"] { display: block; width: 100%; max-width: 100%; margin: 12px 0 16px; font-size: 16px; }
+.savedPageImport .secondaryButton { min-height: 48px; }
+.savedPageImport .textArea { margin-bottom: 12px; font-size: 16px; }
+.savedPageImport h3 { margin-top: 24px; font-size: 18px; }
+.savedPageImport .secondaryButton:disabled { opacity: .5; }
+.importError { padding: 14px; border-radius: 12px; background: #fff1e5; color: #8a3011; line-height: 1.6; }
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 button, a, input, select, summary { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #b45309; outline-offset: 4px; }

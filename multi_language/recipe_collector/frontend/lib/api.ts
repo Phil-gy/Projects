@@ -33,6 +33,42 @@ export type RecipeDraft = {
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
+export type ShoppingItem = {
+  id: number;
+  name: string;
+  quantity: string;
+  icon_key: string;
+  completed: boolean;
+  updated_at: string;
+};
+
+async function shoppingRequest(path: string, method = "GET", body?: unknown): Promise<ShoppingItem | ShoppingItem[]> {
+  const response = await fetch(`${API_BASE_URL}/shopping-items${path}`, {
+    method,
+    headers: getAuthHeaders(),
+    cache: "no-store",
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  if (response.status === 401) {
+    removeToken();
+    throw new AuthSessionExpiredError();
+  }
+  if (!response.ok) throw new Error(await getErrorMessage(response, "Could not save your shopping list. Please try again."));
+  return response.json();
+}
+
+export async function getShoppingItems(): Promise<ShoppingItem[]> {
+  return shoppingRequest("") as Promise<ShoppingItem[]>;
+}
+
+export async function addShoppingItem(item: { name: string; quantity: string; icon_key: string }): Promise<ShoppingItem> {
+  return shoppingRequest("", "POST", item) as Promise<ShoppingItem>;
+}
+
+export async function setShoppingItemCompleted(id: number, completed: boolean): Promise<ShoppingItem> {
+  return shoppingRequest(`/${id}`, "PATCH", { completed }) as Promise<ShoppingItem>;
+}
+
 export class AuthSessionExpiredError extends Error {
   constructor() {
     super("Your admin login has expired. Please log in again.");
@@ -136,6 +172,37 @@ export async function saveRecipe(recipe: RecipeDraft): Promise<Recipe> {
     throw new Error(message);
   }
 
+  return response.json();
+}
+
+export async function importRecipeHtml(url: string, file: File): Promise<RecipeDraft> {
+  const formData = new FormData();
+  formData.append("source_url", url);
+  formData.append("file", file);
+  const response = await fetch(`${API_BASE_URL}/recipes/import-html`, {
+    method: "POST",
+    headers: getAuthOnlyHeaders(),
+    body: formData,
+  });
+  if (!response.ok) {
+    const message = await getErrorMessage(response, "Could not import this saved page.");
+    throwIfAuthFailed(response, message);
+    throw new Error(message);
+  }
+  return response.json();
+}
+
+export async function importRecipeText(url: string, text: string): Promise<RecipeDraft> {
+  const response = await fetch(`${API_BASE_URL}/recipes/import-text`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ url, text }),
+  });
+  if (!response.ok) {
+    const message = await getErrorMessage(response, "Could not import this recipe text.");
+    throwIfAuthFailed(response, message);
+    throw new Error(message);
+  }
   return response.json();
 }
 
