@@ -4,8 +4,8 @@ import unicodedata
 from app.product_service import product_key
 
 NUMBER = r"(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?)"
-UNITS = r"kg|g|gramm|grams?|ml|l|liter|litres?|TL|EL|tsp|tbsp|Stück|Stueck|Stk\.?|pieces?|Packungen?|packs?|Pck\.?|Dosen?|cans?|cups?|Zehen?|cloves?|Prisen?|pinch"
-PREP = r"(?:weich(?:e[ nrms]?)?|soft|melted|geschmolzen(?:e[ nrms]?)?|gehackt|chopped|gewürfelt|diced|geschnitten|sliced|gerieben|grated|zimmerwarm|room temperature)"
+UNITS = r"kg|g|gramm|grams?|ml|cl|dl|l|liters?|litres?|TL|EL|tsp|tbsp|Stück|Stueck|Stk\.?|pieces?|pcs|Packung(?:en)?|packs?|packets?|packages?|Pck\.?|pkg\.?|Dosen?|cans?|cups?|Zehen?|cloves?|Prisen?|pinch(?:es)?"
+PREP = r"(?:weich(?:e[ nrms]?)?|soft|melted|geschmolzen(?:e[ nrms]?)?|gehackt(?:e[nrms]?)?|chopped|gewürfelt(?:e[nrms]?)?|diced|geschnitten(?:e[nrms]?)?|sliced|gerieben(?:e[nrms]?)?|grated|kalt(?:e[nrms]?)?|cold|zimmerwarm(?:e[nrms]?)?|room temperature)"
 FRACTIONS = {"½":"1/2", "¼":"1/4", "¾":"3/4", "⅓":"1/3", "⅔":"2/3", "⅛":"1/8", "⅜":"3/8", "⅝":"5/8", "⅞":"7/8"}
 
 
@@ -22,9 +22,13 @@ def parse_ingredient(original):
     confident = bool(match) and not re.match(r"[-–—/\d]", product)
     preparation = []
     # Only remove qualifiers that describe preparation, never food substitutions.
+    parenthetical = re.fullmatch(r"(.+?)\s*\((" + PREP + r"|(?:zum|zur)\s+[^()]+)\)", product, re.I)
+    if parenthetical:
+        product = parenthetical[1].strip(); preparation.append(parenthetical[2])
     prefix = re.match(r"^(" + PREP + r")\s+(.+)$", product, re.I)
-    if prefix:
+    while prefix:
         preparation.append(prefix[1]); product = prefix[2]
+        prefix = re.match(r"^(" + PREP + r")\s+(.+)$", product, re.I)
     suffix = re.match(r"^(.+?)[,;]\s*(" + PREP + r")$", product, re.I)
     if suffix:
         product = suffix[1]; preparation.append(suffix[2])

@@ -70,3 +70,87 @@ class AtomicShoppingTests(unittest.TestCase):
         self.assertEqual([item.quantity for item in result["items"]], [item.quantity for item in again["items"]])
         result = self.sync("review-units-0001", kind="batch", items=[{"name": "Butter", "quantity": "2 EL", "original": "2 EL Butter", "merge_confirmed": True}])
         self.assertEqual(len(result["items"]), 3)
+
+
+class ShoppingMergeRegressionTests(AtomicShoppingTests):
+    def test_fraction_package_and_equivalent_units_merge_and_retry_once(self):
+        cases = [
+            ("Salz", "1/2 TL", "½ tsp", "1 tl"),
+            ("Salz", "1/3 TL", "1/3 TL", "2/3 tl"),
+            ("Salz", "1½ TL", "0,5 TL", "2 tl"),
+            ("Vanillezucker", "1 Pck.", "2 Packung", "3 Pck."),
+            ("Vanillezucker", "1 packet", "2 Packungen", "3 Pck."),
+            ("Tomaten", "1 Dose", "2 cans", "3 Dose"),
+            ("Butter", "250 Gramm", "0,5 kg", "750 g"),
+            ("Milch", "0,5 l", "250 ml", "750 ml"),
+            ("Eier", "2 Stück", "1 pcs", "3"),
+        ]
+        for index, (name, first, second, expected) in enumerate(cases):
+            with self.subTest(name=name, first=first):
+                # Separate database state for each example; exercise the real sync endpoint.
+                for item in self.session.exec(select(ShoppingItem)).all(): self.session.delete(item)
+                self.session.commit()
+                self.sync(f"merge-seed-{index:04}", kind="add", items=[{"name": name, "quantity": first}])
+                operation = dict(kind="batch", items=[{"name": name, "quantity": second}])
+                result = self.sync(f"merge-recipe-{index:04}", **operation)
+                self.assertEqual([(i.name, i.quantity) for i in result["items"]], [(name, expected)])
+                repeated = self.sync(f"merge-recipe-{index:04}", **operation)
+                self.assertEqual([i.quantity for i in repeated["items"]], [expected])
+
+    def test_packaging_and_simple_preparation_are_parsed_and_merge(self):
+        for line, product, unit in [("1 Packung Vanillezucker", "Vanillezucker", "Packung"), ("100 g kalte Butter", "Butter", "g"), ("100 g Butter (kalt)", "Butter", "g"), ("100 g geriebener Parmesan", "Parmesan", "g")]:
+            parsed = parse_ingredient(line)
+            self.assertEqual((parsed["product"], parsed["unit"], parsed["confidence"]), (product, unit, "high"))
+        self.sync("merge-legacy-0001", kind="add", items=[{"name": "Butter (kalt)", "quantity": "100 g"}])
+        result = self.sync("merge-legacy-0002", kind="batch", items=[{"name": "Butter", "quantity": "150 g", "original": "150 g weiche Butter"}])
+        self.assertEqual([(i.name, i.quantity) for i in result["items"]], [("Butter (kalt)", "250 g")])
+        self.assertIn("150 g weiche Butter", result["items"][0].source_lines)
+
+    def test_unsafe_units_food_variants_and_explicit_review_stay_separate(self):
+        drafts = [
+            {"name": "Milch", "quantity": "1 l", "original": "1 l Milch"},
+            {"name": "Hafermilch", "quantity": "1 l", "original": "1 l Hafermilch"},
+            {"name": "Milch", "quantity": "100 g", "original": "100 g Milch"},
+            {"name": "Milch", "quantity": "1 l", "original": "1 l Milch", "keep_separate": True},
+            {"name": "Milch", "quantity": "1–2 l", "original": "1–2 l Milch"},
+            {"name": "Milch", "quantity": "1 l", "original": "1 l Milch, optional"},
+        ]
+        result = self.sync("merge-safety-0001", kind="batch", items=drafts)
+        self.assertEqual(len(result["items"]), len(drafts))
+        result = self.sync("merge-safety-0002", kind="batch", items=[{"name": "Milch", "quantity": "0,5 l", "original": "0,5 l Milch"}])
+        self.assertEqual(len(result["items"]), len(drafts))
+        self.assertEqual(sum(i.quantity == "1500 ml" for i in result["items"]), 1)
+
+    def test_unknown_units_and_invalid_fractions_are_not_added_together(self):
+        from app.shopping_service import parse_quantity
+        for quantity in ("1/0 TL", "1–2 g", "etwas", "1 Becher", "100 g extra"):
+            self.assertIsNone(parse_quantity(quantity))
+
+    def test_flour_spelling_merges_without_mixing_types_or_grains(self):
+        first = self.sync("merge-flour-0001", kind="batch", items=[
+            {"name": "Mehl Typ 405", "quantity": "375 g", "original": "375 g Mehl Typ 405"},
+            {"name": "Mehl Type405", "quantity": "125 Gramm", "original": "125 Gramm Mehl Type405"},
+            {"name": "Mehl Typ 550", "quantity": "200 g", "original": "200 g Mehl Typ 550"},
+            {"name": "Weizenmehl", "quantity": "100 g", "original": "100 g Weizenmehl"},
+            {"name": "Mehl", "quantity": "250 g", "original": "250 g Mehl"},
+            {"name": "flour", "quantity": "250 grams", "original": "250 grams flour"},
+            {"name": "Dinkelmehl", "quantity": "200 g", "original": "200 g Dinkelmehl"},
+        ])
+        self.assertEqual(len(first["items"]), 5)
+        self.assertEqual(sum(i.quantity == "500 g" for i in first["items"]), 2)
+        from app.product_service import product_key
+        self.assertNotEqual(product_key("Mehl Typ 405"), product_key("Mehl Typ 550"))
+        self.assertNotEqual(product_key("Mehl"), product_key("Weizenmehl"))
+        self.assertNotEqual(product_key("Mehl"), product_key("Dinkelmehl"))
+
+    def test_new_exact_translation_synonyms_do_not_use_broad_artwork_aliases(self):
+        self.sync("merge-synonyms-0001", kind="batch", items=[
+            {"name": "Puderzucker", "quantity": "100 g", "original": "100 g Puderzucker"},
+            {"name": "icing sugar", "quantity": "50 g", "original": "50 g icing sugar"},
+            {"name": "Zucker", "quantity": "100 g", "original": "100 g Zucker"},
+            {"name": "Mandeln", "quantity": "100 g", "original": "100 g Mandeln"},
+            {"name": "gemahlene Mandeln", "quantity": "100 g", "original": "100 g gemahlene Mandeln"},
+        ])
+        items = self.session.exec(select(ShoppingItem)).all()
+        self.assertEqual(len(items), 4)
+        self.assertIn("150 g", [i.quantity for i in items])

@@ -6,7 +6,7 @@ Eine private Rezeptsammlung für Rabea und Philipp: Rezepte importieren, gemeins
 
 - **Rezepte sammeln:** URL-Import mit automatischem Chromium-Fallback, gespeicherte HTML-Seiten, eingefügter Rezepttext und manuelle Eingabe. Importentwürfe lassen sich prüfen und bearbeiten. Bestehende Quell-URLs werden erkannt.
 - **Kochen:** Portionsrechner, Zutaten-Checkliste und Kochmodus mit gespeichertem Fortschritt und optionaler Bildschirmsperren-Verhinderung. Favoriten, Zeitfilter, zuletzt gekochte Gerichte und persönliche Notizen.
-- **Einkaufen:** Gewünschte Rezeptzutaten mit angepassten Mengen übernehmen; gemeinsame Liste mit Illustrationen, Bearbeitung und Ein-Tipp-Abhaken. Dauerhafte Offline-Warteschlange und idempotente Synchronisierung.
+- **Einkaufen:** Gewünschte Rezeptzutaten mit angepassten Mengen übernehmen; gemeinsame Liste mit Illustrationen und Ein-Tipp-Abhaken. Dauerhafte Offline-Warteschlange und idempotente Synchronisierung.
 - **Mobile Oberfläche:** Englische Bedienung, große Touchflächen und untere Navigation. Produktillustrationen sind lokal gespeicherte Twemoji-Grafiken mit Attribution, keine KI-Bilder.
 - **Anmeldung:** HttpOnly-Cookie, serverseitig widerrufbare Sitzungen, optionale 30-Tage-Anmeldung, Origin-Prüfung und persistente Anmelderatenbegrenzung. Öffentliches Lesen der Rezepte; geschützte Schreibzugriffe und Einkaufsliste.
 - **Datensicherung:** JSON-Export und transaktionale Wiederherstellung in eine leere Datenbank. Bilddateien separat sichern.
@@ -19,7 +19,21 @@ Die Einkaufsliste wird zwischen Geräten synchronisiert. Favoriten, Notizen, Ent
 
 ## Lokal starten und prüfen
 
-Python mindestens 3.11.5, empfohlen 3.13; Node 22. Umgebungsbeispiele kopieren und eigene sichere Werte setzen. Keine echten `.env`-Dateien committen.
+**Windows:** Node.js 22 LTS und Python 3.12 oder neuer installieren, danach `start-dev.bat` im Projektordner doppelklicken. Der Starter erkennt `.venv`/`venv`, erstellt bei Bedarf `backend/.venv`, installiert fehlende Abhängigkeiten und öffnet die Seite erst, wenn Frontend und Backend antworten. Beim ersten Start ist eine Internetverbindung für pip/npm nötig.
+
+Die lokale Seite läuft unter **http://127.0.0.1:3000**, die API-Dokumentation unter **http://127.0.0.1:8000/docs**. Das Terminal offen lassen; mit **Strg+C** werden beide Server beendet. Änderungen laden automatisch nach. Fehler stehen in `logs/backend-error.log` und `logs/frontend-error.log`.
+
+Fehlt `backend/.env`, erzeugt der Starter zufällige lokale Zugangsdaten. Das Login-Passwort steht dort unter `ADMIN_PASSWORD`. Vorhandene Zugangsdaten werden nicht überschrieben; sie müssen die Sicherheitsanforderungen erfüllen. Keine echten `.env`-Dateien committen. Der Starter erzwingt die lokale SQLite-Datei `backend/recipes.db` und die lokale API; die Railway-Datenbank wird nicht verwendet. Eine neue lokale Datenbank ist zunächst leer. Browser-Import ist in einer neu erzeugten Konfiguration deaktiviert, bis Chromium separat installiert wurde.
+
+Nur Voraussetzungen prüfen, ohne Dateien zu ändern oder Server zu starten:
+
+```powershell
+.\start-dev.bat -CheckOnly
+# Bei mehreren installierten Versionen:
+.\start-dev.bat -NodePath "C:\Program Files\nodejs\node.exe" -PythonPath "C:\path\to\python.exe"
+```
+
+Falls der Starter Node 18 meldet, auf Node 22 aktualisieren und das Terminal neu öffnen. Für den manuellen Start: Python mindestens 3.12 und Node 22 verwenden, Umgebungsbeispiele kopieren und eigene sichere Werte setzen.
 
 ```bash
 cd backend
@@ -83,3 +97,10 @@ The catalogue contains 110 products, including cold cuts (`Aufschnitt`), baking 
 Artwork/department recognition handles German/English aliases, umlaut spellings, recipe quantities, packages, egg sizes, flour types and preparation notes. Longer specific phrases take priority (paprika powder versus fresh peppers); a single unambiguous spelling error can be recognized. Alternatives or multiple products remain unclassified rather than guessing. This matching is only visual: entered names, quantities and backend product identities are preserved, and no new automatic ingredient merging is introduced.
 
 Existing shopping entries are recognized from their current names when displayed, even if they were saved with the generic basket icon. There is no need to recreate those entries or migrate the database; deploy the updated frontend and assets.
+
+
+### Shopping quantity merging
+
+Recipe transfers add compatible quantities including fractions (`½ TL`, `1/3 TL`), mixed numbers, decimal commas, grams/kilograms, litres/millilitres, counts and equivalent package spellings (`Pck.`, `Packung`, `packet`). Package sizes and weight/volume conversions are never guessed. Simple preparation notes such as `Butter (kalt)` are recognized without changing existing list labels. Repeated sync retries do not add the amount twice.
+
+Exact translations and spellings such as `Mehl Typ 405` / `Mehl Type405` match. Different flour types, unspecified flour versus a particular grain/type, ground versus whole almonds, milk versus oat milk, and incompatible or unknown units remain separate. For an intentional substitution, edit the product name in the recipe transfer preview and explicitly allow merging. Uncertain ingredients still require review; illustration matches are never enough to merge foods.

@@ -3,7 +3,8 @@ import unicodedata
 import re
 import hashlib
 import json
-from decimal import Decimal
+from decimal import Decimal, localcontext
+from fractions import Fraction
 from sqlalchemy import text
 
 from pydantic import BaseModel, Field, field_validator
@@ -12,7 +13,7 @@ from sqlmodel import Session, select
 
 from app.models import ShoppingItem, ShoppingOperation
 from app.product_service import product_key
-from app.ingredient_service import parse_ingredient
+from app.ingredient_service import parse_ingredient, FRACTIONS, NUMBER
 
 
 class ShoppingItemCreate(BaseModel):
@@ -27,6 +28,9 @@ class ShoppingItemCreate(BaseModel):
     @field_validator("name", "quantity")
     @classmethod
     def normalize_text(cls, value, info):
+        if info.field_name == "quantity":
+            for symbol, fraction in FRACTIONS.items():
+                value = re.sub(r"(\d)" + symbol, r"\1 " + fraction, value).replace(symbol, fraction)
         value = " ".join(unicodedata.normalize("NFKC", value).split())
         if info.field_name == "name" and not value:
             raise ValueError("Please enter a product name.")
@@ -128,15 +132,56 @@ def set_completed(session: Session, item_id: int, completed: bool):
     return edit_item(session, item_id, ShoppingItemUpdate(completed=completed))
 
 
-UNITS = {"g": ("g", 1), "gramm": ("g", 1), "kg": ("g", 1000), "ml": ("ml", 1), "l": ("ml", 1000), "liter": ("ml", 1000), "tl": ("tl", 1), "tsp": ("tl", 1), "el": ("el", 1), "tbsp": ("el", 1), "stueck": ("", 1), "stk": ("", 1), "": ("", 1)}
+# Only conversions within one physical dimension. Never guess package sizes or food density.
+UNITS = {
+    **{unit: ("g", 1) for unit in ("g", "gram", "grams", "gramm")}, "kg": ("g", 1000),
+    "ml": ("ml", 1), "cl": ("ml", 10), "dl": ("ml", 100),
+    **{unit: ("ml", 1000) for unit in ("l", "liter", "liters", "litre", "litres")},
+    "tl": ("tl", 1), "tsp": ("tl", 1), "el": ("el", 1), "tbsp": ("el", 1),
+    **{unit: ("", 1) for unit in ("", "stueck", "stk", "piece", "pieces", "pcs")},
+    **{unit: ("Pck.", 1) for unit in ("pck", "pkg", "pack", "packs", "packet", "packets", "package", "packages", "packung", "packungen")},
+    **{unit: ("Dose", 1) for unit in ("dose", "dosen", "can", "cans")},
+    "cup": ("cup", 1), "cups": ("cup", 1),
+    **{unit: ("Zehe", 1) for unit in ("zehe", "zehen", "clove", "cloves")},
+    **{unit: ("Prise", 1) for unit in ("prise", "prisen", "pinch", "pinches")},
+}
 
 
 def parse_quantity(value):
-    match = re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*([a-zA-ZäöüÄÖÜ]*)\.?", value.strip())
+    for symbol, fraction in FRACTIONS.items():
+        value = re.sub(r"(\d)" + symbol, r"\1 " + fraction, value).replace(symbol, fraction)
+    value = unicodedata.normalize("NFKC", value).replace("⁄", "/")
+    match = re.fullmatch(r"(" + NUMBER + r")\s*([a-zA-ZäöüÄÖÜ]*)\.?", value.strip())
     if not match or product_key(match[2]) not in UNITS:
         return None
+    try:
+        parts = match[1].replace(",", ".").split()
+        amount = sum((Fraction(part) for part in parts), Fraction())
+    except (ValueError, ZeroDivisionError):
+        return None
     unit, factor = UNITS[product_key(match[2])]
-    return Decimal(match[1].replace(",", ".")) * factor, unit
+    return amount * factor, unit
+
+
+def format_quantity(amount, unit):
+    denominator = amount.denominator
+    for divisor in (2, 5):
+        while denominator % divisor == 0:
+            denominator //= divisor
+    if denominator == 1:
+        with localcontext() as context:
+            context.prec = 200
+            value = format((Decimal(amount.numerator) / Decimal(amount.denominator)).normalize(), "f")
+    else:
+        whole, remainder = divmod(amount.numerator, amount.denominator)
+        value = (f"{whole} " if whole else "") + f"{remainder}/{amount.denominator}"
+    return f"{value} {unit}".strip()
+
+
+def shopping_product_key(name):
+    # Recognize simple preparation notes in legacy list names without renaming them.
+    parsed = parse_ingredient("1 " + name)
+    return parsed["canonical_product"] if parsed["confidence"] == "high" else product_key(name)
 
 
 def batch_add(session, data, *, commit=True):
@@ -154,9 +199,9 @@ def batch_add(session, data, *, commit=True):
             result_id = add_item(session, draft, commit=False).id
             resolved_ids.append(result_id)
             continue
-        key = product_key(draft.name)
+        key = shopping_product_key(draft.name)
         candidates = session.exec(select(ShoppingItem)).all()
-        matching = [item for item in candidates if product_key(item.name) == key and not item.completed]
+        matching = [item for item in candidates if shopping_product_key(item.name) == key and not item.completed]
         parsed = parse_ingredient(draft.original) if draft.original else None
         safe_merge = not draft.keep_separate and (parsed is None or draft.merge_confirmed or (parsed["confidence"] == "high" and parsed["canonical_product"] == key))
         if not safe_merge:
@@ -168,13 +213,16 @@ def batch_add(session, data, *, commit=True):
         existing = next((item for item in matching if incoming and parse_quantity(item.quantity) and parse_quantity(item.quantity)[1] == incoming[1]), None)
         if existing:
             total = incoming[0] + parse_quantity(existing.quantity)[0]
-            existing.quantity = f"{format(total.normalize(), 'f')} {incoming[1]}".strip()
+            existing.quantity = format_quantity(total, incoming[1])
+            if draft.icon_key != "basket":
+                existing.icon_key = draft.icon_key
             existing.updated_at = datetime.utcnow()
             remember_source(existing, draft.original)
             remember_source(existing, source_note)
             session.add(existing)
             resolved_ids.append(existing.id)
         elif not draft.quantity and matching:
+            matching[0].updated_at = datetime.utcnow()
             remember_source(matching[0], draft.original)
             remember_source(matching[0], source_note)
             session.add(matching[0])
