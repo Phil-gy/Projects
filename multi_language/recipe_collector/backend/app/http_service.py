@@ -1,5 +1,6 @@
 """Bounded HTTP fetches pinned to a validated public IP, including redirects."""
 import ipaddress
+import json
 import socket
 import time
 from urllib.parse import urljoin, urlsplit
@@ -42,7 +43,7 @@ def public_target(url: str) -> tuple[str, str, int, str]:
     return parsed.scheme, hostname, port, address
 
 
-def fetch_html(url: str, *, deadline: float | None = None) -> str:
+def _fetch_text(url: str, *, deadline: float | None = None, content_types=("text/html", "application/xhtml+xml"), accept="text/html,application/xhtml+xml", max_bytes=MAX_BYTES) -> str:
     deadline = deadline if deadline is not None else time.monotonic() + 20
     for _ in range(6):
         scheme, hostname, port, address = public_target(url)
@@ -64,7 +65,7 @@ def fetch_html(url: str, *, deadline: float | None = None) -> str:
         try:
             response = pool.urlopen("GET", path, headers={"Host": host_header,
                                     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-                                    "Accept": "text/html,application/xhtml+xml", "Accept-Language": "de-DE,de;q=0.9,en;q=0.8", "Accept-Encoding": "identity"},
+                                    "Accept": accept, "Accept-Language": "de-DE,de;q=0.9,en;q=0.8", "Accept-Encoding": "identity"},
                                     redirect=False, retries=False, preload_content=False)
             if response.status in {301, 302, 303, 307, 308}:
                 location = response.headers.get("Location")
@@ -75,11 +76,11 @@ def fetch_html(url: str, *, deadline: float | None = None) -> str:
             if response.status >= 400:
                 raise WebsiteHTTPError(response.status)
             content_type = response.headers.get("Content-Type", "").lower()
-            if content_type and not any(kind in content_type for kind in ("text/html", "application/xhtml+xml")):
-                raise ValueError("The URL does not point to an HTML page.")
-            content = response.read(MAX_BYTES + 1, decode_content=True)
-            if len(content) > MAX_BYTES:
-                raise ValueError("The recipe page exceeds the 5 MB limit.")
+            if content_type and not any(kind in content_type for kind in content_types):
+                raise ValueError("The URL returned an unsupported content type.")
+            content = response.read(max_bytes + 1, decode_content=True)
+            if len(content) > max_bytes:
+                raise ValueError("The response exceeds the download size limit.")
             return decode_html(content, content_type)
         except urllib3.exceptions.HTTPError as error:
             raise ValueError("The recipe website could not be loaded.") from error
@@ -88,3 +89,17 @@ def fetch_html(url: str, *, deadline: float | None = None) -> str:
                 response.close()
             pool.close()
     raise ValueError("The website redirected too many times.")
+
+
+
+def fetch_html(url: str, *, deadline: float | None = None) -> str:
+    return _fetch_text(url, deadline=deadline)
+
+
+def fetch_json(url: str, *, deadline: float | None = None):
+    """Small public JSON responses; same pinned DNS, TLS and redirect validation."""
+    content = _fetch_text(url, deadline=deadline, content_types=("application/json", "text/javascript"), accept="application/json", max_bytes=256 * 1024)
+    try:
+        return json.loads(content)
+    except (ValueError, RecursionError):
+        raise ValueError("The public API did not return valid JSON.") from None

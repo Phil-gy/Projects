@@ -1,6 +1,7 @@
 import os
 import asyncio
 import logging
+import uuid
 from contextlib import asynccontextmanager, suppress
 
 import cloudinary
@@ -148,16 +149,22 @@ def scrape_recipe(
     _: bool = Depends(verify_admin_token),
 ):
     reject_duplicate(session, str(request.url))
+    reference = uuid.uuid4().hex[:12]
     try:
         return RecipeDraft.model_validate(scrape_recipe_from_url(str(request.url)))
-    except ValidationError:
-        raise HTTPException(status_code=400, detail="The imported recipe is incomplete. Please add it manually.")
-    except Exception as error:
-        print("SCRAPER ERROR:", error)
-        raise HTTPException(
-            status_code=400,
-            detail=str(error) if isinstance(error, ValueError) else "Could not import this recipe. Please add it manually.",
-        )
+    except ValidationError as error:
+        fields = sorted({".".join(str(part) for part in item["loc"]) for item in error.errors()})
+        logger.warning("RECIPE_IMPORT_FAILED reference=%s kind=validation fields=%s", reference, ",".join(fields))
+        raise HTTPException(400, f"The imported recipe contains unsupported values in: {', '.join(fields)}. Reference: {reference}")
+    except ValueError as error:
+        # Single-line reasons only; never log page bodies, request URLs or tokens.
+        reason = " ".join(str(error).split())[:1200]
+        logger.warning("RECIPE_IMPORT_FAILED reference=%s kind=import reason=%s", reference, reason)
+        raise HTTPException(400, f"{reason} Reference: {reference}")
+    except Exception:
+        logger.exception("RECIPE_IMPORT_FAILED reference=%s kind=unexpected", reference)
+        raise HTTPException(500, f"The recipe importer encountered a server error. Reference: {reference}")
+
 
 
 @app.post("/recipes/import-text", response_model=RecipeDraft)

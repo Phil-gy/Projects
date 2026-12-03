@@ -1,15 +1,18 @@
 import json
 import re
 import time
+import logging
 from html import unescape
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlencode
 
 from bs4 import BeautifulSoup
-from app.http_service import WebsiteHTTPError
+from app.http_service import WebsiteHTTPError, fetch_json
 from app.import_http_service import fetch_import_html as fetch_html
 from app.browser_service import browser_import_enabled, fetch_rendered_html
 from app.text_service import clean_text
-from app.unit_service import add_unit_conversion_suggestions
+
+
+logger = logging.getLogger(__name__)
 
 
 def is_instagram_url(url: str) -> bool:
@@ -32,16 +35,49 @@ def recipe_quality(recipe):
     return (bool(recipe["ingredients"]) + bool(recipe["instructions"]), len(recipe["ingredients"]) + len(recipe["instructions"]))
 
 
+def fetch_instagram_oembed(url, *, deadline):
+    """Official public embed response; no Instagram login or Chromium required."""
+    canonical = instagram_post_url(url)
+    api_url = "https://graph.facebook.com/v27.0/instagram_oembed?" + urlencode({"url": canonical, "omitscript": "true", "hidecaption": "false"})
+    data = fetch_json(api_url, deadline=deadline)
+    if not isinstance(data, dict):
+        raise ValueError("Meta returned an invalid embed response.")
+    if data.get("error"):
+        code = data["error"].get("code") if isinstance(data["error"], dict) else None
+        if code in {4, 17, 32, 613}:
+            raise WebsiteHTTPError(429)
+        raise ValueError("Meta did not make this public post available for embedding.")
+    html = data.get("html")
+    if not isinstance(html, str) or not html.strip():
+        raise ValueError("Meta returned no public embed HTML.")
+    return scrape_instagram_recipe(html, url)
+
+
 def scrape_instagram_recipe_from_url(url: str) -> dict:
     canonical = instagram_post_url(url)
-    deadline = time.monotonic() + 18
+    deadline = time.monotonic() + 24
     partial = None
     last_error = None
-    for candidate in [canonical, build_instagram_embed_url(canonical)]:
+    failures = []
+    try:
+        recipe = fetch_instagram_oembed(canonical, deadline=min(deadline, time.monotonic() + 6))
+        if recipe["ingredients"] and recipe["instructions"]:
+            logger.info("Instagram import stage=oembed complete ingredients=%d steps=%d", len(recipe["ingredients"]), len(recipe["instructions"]))
+            return recipe
+        partial = recipe
+        failures.append("oembed: partial recipe only")
+    except WebsiteHTTPError as error:
+        if error.status_code == 429:
+            raise
+        failures.append(f"oembed: HTTP {error.status_code}")
+    except ValueError:
+        failures.append("oembed: no usable public caption")
+    for stage, candidate in [("page", canonical), ("embed", build_instagram_embed_url(canonical))]:
         try:
-            html = fetch_html(candidate, deadline=min(deadline, time.monotonic() + 9))
+            html = fetch_html(candidate, deadline=min(deadline, time.monotonic() + 9), prefer_browser=True)
             recipe = scrape_instagram_recipe(html, url)
             if recipe["ingredients"] and recipe["instructions"]:
+                logger.info("Instagram import stage=%s complete ingredients=%d steps=%d", stage, len(recipe["ingredients"]), len(recipe["instructions"]))
                 return recipe
             if partial is None or recipe_quality(recipe) > recipe_quality(partial):
                 partial = recipe
@@ -49,8 +85,10 @@ def scrape_instagram_recipe_from_url(url: str) -> dict:
             if error.status_code in {401, 429}:
                 raise
             last_error = error
+            failures.append(f"{stage}: HTTP {error.status_code}")
         except ValueError as error:
             last_error = error
+            failures.append(f"{stage}: no usable recipe response")
     if browser_import_enabled():
         try:
             recipe = scrape_instagram_recipe(fetch_rendered_html(canonical), url)
@@ -62,12 +100,17 @@ def scrape_instagram_recipe_from_url(url: str) -> dict:
             if error.status_code in {401, 429}:
                 raise
             last_error = error
+            failures.append(f"browser: HTTP {error.status_code}")
         except ValueError as error:
             last_error = error
+            failures.append("browser: " + ("Chromium missing" if "missing" in str(error) else "sandbox unavailable" if "sandbox" in str(error) else "no usable recipe response"))
+    else:
+        failures.append("browser: disabled on server")
     if partial is not None:
         return partial
     if last_error is not None:
-        raise ValueError(f"Instagram import failed: {last_error}") from None
+        logger.warning("Instagram import failed (%s)", "; ".join(failures))
+        raise ValueError(f"Instagram import failed ({'; '.join(failures)}). {last_error}") from None
     raise ValueError("Instagram did not expose a public recipe caption. Paste the caption text to import it.")
 
 

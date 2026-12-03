@@ -1,9 +1,12 @@
 """Short-lived Chromium worker. No application credentials or persistent browser profile."""
 import sys
+import time
+import re
 from urllib.parse import urlsplit
 
 from app.browser_proxy import public_browser_proxy
 from app.http_service import MAX_BYTES, public_target, WebsiteHTTPError
+from app.browser_request_policy import browser_request_allowed
 
 INSTAGRAM_READY = r"""() => {
   const texts = [...document.querySelectorAll('meta[property="og:description"], meta[name="description"], .Caption, [data-testid="post-caption"]')].map(node => node.content || node.textContent || "");
@@ -32,6 +35,7 @@ def render_recipe_page(url):
     from playwright.sync_api import sync_playwright, TimeoutError as BrowserTimeout
 
     public_target(url)
+    deadline = time.monotonic() + 31
     instagram = (urlsplit(url).hostname or "").lower() in {"instagram.com", "www.instagram.com", "m.instagram.com"}
     with public_browser_proxy() as proxy, sync_playwright() as playwright:
         browser = playwright.chromium.launch(
@@ -59,10 +63,7 @@ def render_recipe_page(url):
                 nonlocal requests
                 requests += 1
                 request = route.request
-                target = urlsplit(request.url)
-                if (requests > 180 or target.scheme not in {"http", "https"}
-                        or target.username or target.password or request.method not in {"GET", "HEAD"}
-                        or request.resource_type in {"image", "media", "font"}):
+                if not browser_request_allowed(request, url, requests):
                     route.abort()
                 else:
                     # The loopback proxy validates and pins every actual outbound connection.
@@ -75,15 +76,23 @@ def render_recipe_page(url):
             page.on("dialog", lambda dialog: dialog.dismiss())
             page.set_default_timeout(5000)
             try:
-                response = page.goto(url, wait_until="domcontentloaded", timeout=18000)
+                response = page.goto(url, wait_until="domcontentloaded", timeout=min(15000, max(1, int((deadline - time.monotonic()) * 1000))))
             except BrowserTimeout:
                 # Slow third-party scripts need not hide recipe data already in the document.
                 response = None
             if response and response.status in {401, 429}:
                 raise WebsiteHTTPError(response.status)
+            if instagram and (urlsplit(page.url).hostname or "").lower() in {"instagram.com", "www.instagram.com", "m.instagram.com"}:
+                # This is the ordinary public cookie choice, never a login or CAPTCHA.
+                decline = page.get_by_role("button", name=re.compile(r"^(?:Optionale Cookies ablehnen|Decline optional cookies|Reject optional cookies|Only allow essential cookies)$", re.I))
+                if decline.count():
+                    try:
+                        decline.first.click(timeout=1200)
+                    except BrowserTimeout:
+                        pass
             try:
                 # Wait for dynamically inserted recipe data, not advertisements/network-idle.
-                page.wait_for_function(INSTAGRAM_READY if instagram else RECIPE_READY, timeout=6000)
+                page.wait_for_function(INSTAGRAM_READY if instagram else RECIPE_READY, timeout=min(9000 if instagram else 6000, max(1, int((deadline - time.monotonic()) * 1000))))
             except BrowserTimeout:
                 pass
             public_target(page.url)

@@ -146,3 +146,16 @@ Zum sofortigen Wiederanlauf mit dem bereits vorhandenen Image lässt sich stattd
 ```
 
 Dann übernimmt die explizite Shell die Expansion des Ports. Diese Korrektur wurde auf Wunsch ohne Testlauf oder Live-Deployment vorgenommen.
+
+
+## Instagram ohne Chromium / Sandbox-Fehler auf Railway
+
+`Browser import unavailable ... worker exit 6` bedeutet, dass der Browserstart an der Sandbox scheitert. Ein erneut gestarteter identischer Container behebt das nicht automatisch. Die Sandbox des Backends wird nicht abgeschaltet.
+
+Der Instagram-Import fragt jetzt zuerst die offizielle öffentliche oEmbed-Schnittstelle (`graph.facebook.com/v27.0/instagram_oembed`) ab, mit eingeblendeter Caption und ohne Skripte oder Zugangstoken. Enthält deren HTML Zutaten und Zubereitung, wird das Rezept direkt übernommen und Chromium gar nicht gestartet. Gibt Meta nur einen Einbettungsrahmen, einen unvollständigen Text oder einen Fehler zurück, folgen die bisherigen HTTP-/Embed-Wege. Der letzte lokale Browser-Schritt bleibt von der Host-Sandbox abhängig. Das ist keine Garantie, dass Meta zu jedem Reel eine vollständige Caption ausliefert.
+
+Beide Reel-URLs enthalten dieselbe Art von öffentlichen Shortcodes; Share-Parameter werden nicht an Meta weitergereicht. Es gibt keine neue App-Registrierung, keinen Zugriff auf euer Instagram-Konto und keine zusätzlichen Secrets für diesen Weg. Der JSON-Abruf ist auf 256 KiB begrenzt und verwendet dieselbe Prüfung öffentlicher IP-Adressen, TLS-Zertifikate und Redirects wie andere Importe.
+
+Nach dem Backend-Deployment müssen die betreffenden Reels erneut ausprobiert werden. Bei einem Fehler die komplette `RECIPE_IMPORT_FAILED`-Zeile und die Referenz aus dem Importformular prüfen. Die alte Ausgabe `SCRAPER ERROR` gehört zum vorherigen Fehlerhandler. Ein reiner Access-Log-Eintrag mit `400 Bad Request` reicht nicht zur Diagnose.
+
+Wenn die öffentlichen Schnittstellen keinen Rezepttext liefern und der Browser weiterhin benötigt wird, muss er auf einem Host mit unterstützter Sandbox laufen. Die App kann diese Host-Beschränkung nicht durch Parser-Änderungen aufheben. Hier wurde kein zusätzlicher Browserdienst angelegt und kein Hostingvertrag geändert.

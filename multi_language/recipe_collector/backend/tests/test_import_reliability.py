@@ -17,6 +17,11 @@ HTML = '<meta property="og:description" content="' + escape('3,714 likes, 113 co
 
 
 class InstagramReliabilityTests(unittest.TestCase):
+    def setUp(self):
+        embed = patch("app.instagram_service.fetch_instagram_oembed", side_effect=ValueError("No embed caption in this test"))
+        embed.start()
+        self.addCleanup(embed.stop)
+
     def test_user_reel_shape_and_localized_caption_prefix(self):
         self.assertEqual(instagram_post_url(URL), "https://www.instagram.com/reel/DgUvJ0GRwol/")
         self.assertEqual(instagram_post_url("https://instagram.com/leggaingruen/reel/DgUvJ0GRwol/"), instagram_post_url(URL))

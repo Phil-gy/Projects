@@ -58,8 +58,19 @@ Shopping sync serializes writes and saves each change together with its operatio
 
 The sun/moon control in the top navigation switches between Light and Dark mode. Light remains the default and retains the original palette. The selection is stored on the current device and applied before page content appears. Recipe photos and grocery illustrations retain their original colours.
 
-Recipe imports now try a bounded, browser-compatible HTTP transport after ordinary connection errors or HTTP 403 responses, before the existing Chromium fallback. Install the updated backend requirements (`curl_cffi` is included). DNS pinning, certificate checks, public-only destinations, per-redirect validation, response limits and the Chromium sandbox remain enabled. HTTP 401 and 429 stop further attempts.
+URL recipe imports now try the bounded, browser-compatible HTTP transport first: HTTP 200 can still be a login/challenge page, so selecting this transport only after HTTP 403 misses those cases. The standard HTTP path remains available if the optional transport is missing or fails. Install the updated backend requirements (`curl_cffi` is included). DNS pinning, certificate checks, public-only destinations, per-redirect validation, response limits and the Chromium sandbox remain enabled. HTTP 401 and 429 stop further attempts.
 
 Instagram post and reel links are normalized for downloading, including links containing an account name or share parameters. Normal HTML, the captioned embed and the browser fallback are tried; partial captions no longer end the search prematurely. Caption extraction supports embedded JSON and German social metadata, and saved Instagram HTML uses the same parser. The importer reads public captions; it does not transcribe videos or sign into Instagram.
 
 Use the updated backend Dockerfile on Railway so Chromium and its native dependencies are installed. Browser errors now distinguish a missing installation, an unsupported sandbox and a page load/extraction failure. A successful visit in your own browser does not guarantee that the same site accepts the Railway server IP. Test the supplied Instagram reel and Chefkoch recipe after deploying the backend; local parser tests cannot establish production IP access.
+
+
+Browser imports permit small JSON/form data requests over HTTPS to the original page origin, so public GraphQL caption loads and cookie choices can work. Cross-origin POST, uploads, media, downloads, private-network destinations and non-web protocols remain blocked. On Instagram the worker chooses the normal decline-optional-cookies button when present; it never signs in or solves a challenge. The browser has one shared time budget.
+
+Import failures now log `RECIPE_IMPORT_FAILED` with a reference, failure type and reason, and the same reference is shown in the form. Instagram failures summarize which of the page, embed and browser stages failed. A Uvicorn `POST /recipes/scrape ... 400` line alone does not identify the cause; use the corresponding failure line or form message. Validation logs include field names only, not imported text or credentials.
+
+
+Instagram now tries Meta's official public oEmbed endpoint before loading the post HTML. An embed is accepted only when actual recipe text is present; video-only embed shells are rejected. This path does not start Chromium, require an Instagram login, or disable the backend browser sandbox. It still depends on Meta returning a usable public caption. See DEPLOYMENT.md for the Railway sandbox failure and deployment checks.
+
+
+REWE imports require an individual `/rezepte/<dish>/` URL. `/rezeptsammlung/...` and the recipe index are rejected before downloading or launching Chromium, with an English explanation to choose a dish first. A collection is not imported as a random recommended recipe, including through saved HTML.

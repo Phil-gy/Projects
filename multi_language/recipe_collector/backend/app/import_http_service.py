@@ -9,8 +9,24 @@ from app.text_service import decode_html
 logger = logging.getLogger(__name__)
 
 
-def fetch_import_html(url, *, deadline=None):
+def fetch_import_html(url, *, deadline=None, prefer_browser=False):
     deadline = deadline if deadline is not None else time.monotonic() + 16
+    if prefer_browser:
+        # A 200 response can still be a login/challenge page. URL imports use
+        # compatible TLS first instead of waiting for an HTTP error to select it.
+        try:
+            return fetch_browser_http(url, deadline=deadline)
+        except ImportError:
+            logger.warning("Browser-compatible HTTP transport is not installed")
+        except WebsiteHTTPError as error:
+            if error.status_code in {401, 429}:
+                raise
+            if time.monotonic() >= deadline:
+                raise
+        except ValueError:
+            if time.monotonic() >= deadline:
+                raise
+        return fetch_html(url, deadline=deadline)
     try:
         return fetch_html(url, deadline=min(deadline, time.monotonic() + 6))
     except WebsiteHTTPError as error:

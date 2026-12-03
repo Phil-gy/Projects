@@ -5,7 +5,7 @@ import time
 from app.unit_service import add_unit_conversion_suggestions
 from app.http_service import WebsiteHTTPError
 from app.import_http_service import fetch_import_html as fetch_html
-from app.import_sources import chefkoch_print_url
+from app.import_sources import chefkoch_print_url, reject_recipe_collection_url
 from app.chefkoch_service import scrape_chefkoch_print
 from app.instagram_service import is_instagram_url, scrape_instagram_recipe_from_url
 from app.recipe_metadata import scrape_with_json_ld, safe_call, split_instructions
@@ -19,6 +19,8 @@ def scrape_recipe_from_url(url: str) -> dict:
     if not url.startswith("http://") and not url.startswith("https://"):
         raise ValueError("URL must start with http:// or https://")
 
+    reject_recipe_collection_url(url)
+
     if is_instagram_url(url):
         return add_unit_conversion_suggestions(scrape_instagram_recipe_from_url(url))
 
@@ -29,7 +31,7 @@ def scrape_recipe_from_url(url: str) -> dict:
     deadline = time.monotonic() + 18
     for candidate in [url] + ([alternative] if alternative else []):
         try:
-            recipe = scrape_recipe_from_html(fetch_html(candidate, deadline=deadline), url)
+            recipe = scrape_recipe_from_html(fetch_html(candidate, deadline=deadline, prefer_browser=True), url)
             if recipe["ingredients"] and recipe["instructions"]:
                 return recipe
             if partial is None:
@@ -64,6 +66,7 @@ def scrape_recipe_from_url(url: str) -> dict:
 
 def scrape_recipe_from_html(html: str, url: str) -> dict:
     """Use the same extraction for downloads and user-supplied saved pages; never execute HTML."""
+    reject_recipe_collection_url(url)
     if is_instagram_url(url):
         from app.instagram_service import scrape_instagram_recipe
         return RecipeDraft.model_validate(add_unit_conversion_suggestions(scrape_instagram_recipe(html, url))).model_dump()
