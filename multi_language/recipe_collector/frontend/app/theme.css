@@ -24,6 +24,19 @@ html[data-theme="dark"] :is(.navLinks a, .bottomNav a) { color: var(--night-mute
 html[data-theme="dark"] :is(.navLinks a:hover, .navLinks a[aria-current="page"], .themeToggle:hover) { color: var(--night-text); background: #303c32; }
 html[data-theme="dark"] .bottomNav { background: #1b2220f5; border-color: var(--night-border); }
 html[data-theme="dark"] .searchSymbol { color: var(--night-accent); }
+/* The mobile filter drawer has its own light surface in refinements.css. */
+html[data-theme="dark"] .collectionFilterPanel { background: var(--night-panel); border-color: var(--night-border); color: var(--night-text); }
+html[data-theme="dark"] .collectionFilterPanel .formLabel { color: var(--night-muted); }
+html[data-theme="dark"] .collectionFilterPanel .rememberChoice { color: var(--night-text); margin-block: 0; min-height: 44px; line-height: 1.4; }
+html[data-theme="dark"] .collectionFilterPanel input[type="checkbox"] { width: 22px; height: 22px; min-height: 22px; margin: 0; accent-color: var(--night-green); }
+html[data-theme="dark"] .collectionFilterPanel .selectInput:focus { border-color: var(--night-accent); box-shadow: 0 0 0 3px #f0aa7e26; }
+html[data-theme="dark"] .collectionFilterPanel option { background: #151c18; color: var(--night-text); }
+html[data-theme="dark"] .collectionFilterPanel .clearFiltersButton { color: var(--night-accent); }
+html[data-theme="dark"] .filterCount { background: var(--night-accent); color: var(--night-bg); }
+@media (max-width: 700px) {
+  html[data-theme="dark"] .collectionFilterPanel { align-content: start; gap: 12px; }
+  html[data-theme="dark"] .collectionFilterPanel .clearFiltersButton { justify-self: stretch; margin: 0; }
+}
 html[data-theme="dark"] :is(.recipeCardPlaceholder, .recipeImagePlaceholder, .homeRecipePlaceholder, .emptyIcon) { background: #29312a; color: #c3cdbd; }
 html[data-theme="dark"] .recipeSkeleton { background: linear-gradient(#29312a 65%, #1b2220 65%); border-color: var(--night-border); }
 html[data-theme="dark"] :is(.unitSuggestionBox, .savedPageImport, .mergeChoice) { background: #342d21; border-color: #655039; }
