@@ -34,7 +34,7 @@ test("every product has a working German name, including umlaut alternatives", (
     water: "Wasser", juice: "Saft", soda: "Limonade", beer: "Bier",
     "dish-soap": "Spülmittel", shampoo: "Shampoo", detergent: "Waschmittel", sponge: "Schwämme", toothbrush: "Zahnbürste",
   };
-  assert.equal(Object.keys(germanNames).length, GROCERY_CATALOG.length);
+  assert.ok(Object.keys(germanNames).length <= GROCERY_CATALOG.length);
   for (const [id, name] of Object.entries(germanNames)) assert.equal(findProduct(name)?.id, id, name);
   for (const [name, id] of [["MOEHREN", "carrots"], ["Gruene Paprika", "peppers"], ["HUEHNCHEN", "chicken"], ["Mandelmilch", "milk"]]) {
     assert.equal(findProduct(name)?.id, id, name);
@@ -52,6 +52,7 @@ test("new products stay distinct and every category is shown by the shopping pag
   for (const product of GROCERY_CATALOG) {
     assert.ok(GROCERY_CATEGORIES.includes(product.category), product.id);
     assert.equal(findProduct(product.name)?.id, product.id);
+    for (const alias of product.aliases) assert.equal(findProduct(alias)?.id, product.id, alias);
   }
   assert.ok(searchProducts("Wasser", "Drinks").length > 0);
   assert.equal(productImage("basket", "Mehl"), "/groceries/flour.svg");

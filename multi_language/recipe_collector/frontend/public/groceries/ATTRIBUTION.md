@@ -8,3 +8,8 @@ https://creativecommons.org/licenses/by/4.0/
 See LICENSE-GRAPHICS.txt for the license text.
 
 These are existing open-source illustrations, not AI-generated images.
+
+
+The extended catalogue uses additional unmodified SVGs from the same release.
+Related products may share an illustration. The Beni Easter egg uses the user's
+own photograph, not Twemoji artwork.

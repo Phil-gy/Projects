@@ -74,3 +74,12 @@ Instagram now tries Meta's official public oEmbed endpoint before loading the po
 
 
 REWE imports require an individual `/rezepte/<dish>/` URL. `/rezeptsammlung/...` and the recipe index are rejected before downloading or launching Chromium, with an English explanation to choose a dish first. A collection is not imported as a random recommended recipe, including through saved HTML.
+
+
+### Grocery artwork and flexible recipe wording
+
+The catalogue contains 110 products, including cold cuts (`Aufschnitt`), baking ingredients, nuts, spices, canned products, herbs and household supplies. All artwork remains local, licensed Twemoji SVGs; related products can share a pictogram. Category headings and catalogue names remain English.
+
+Artwork/department recognition handles German/English aliases, umlaut spellings, recipe quantities, packages, egg sizes, flour types and preparation notes. Longer specific phrases take priority (paprika powder versus fresh peppers); a single unambiguous spelling error can be recognized. Alternatives or multiple products remain unclassified rather than guessing. This matching is only visual: entered names, quantities and backend product identities are preserved, and no new automatic ingredient merging is introduced.
+
+Existing shopping entries are recognized from their current names when displayed, even if they were saved with the generic basket icon. There is no need to recreate those entries or migrate the database; deploy the updated frontend and assets.
