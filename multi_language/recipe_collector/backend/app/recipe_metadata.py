@@ -4,6 +4,7 @@ from typing import Any
 
 from bs4 import BeautifulSoup
 from app.text_service import clean_text, normalize_entries
+from app.step_service import extract_step_details, align_step_details
 
 
 def scrape_with_json_ld(html: str, url: str) -> dict:
@@ -99,6 +100,7 @@ def parse_json_ld_recipe(recipe_data: dict, url: str) -> dict:
         "total_time": total_time,
         "ingredients": ingredients,
         "instructions": instructions,
+        "instruction_details": align_step_details(instructions, extract_step_details(recipe_data.get("recipeInstructions"))),
         "category": clean_text(category) if category else "",
         "notes": "",
     }

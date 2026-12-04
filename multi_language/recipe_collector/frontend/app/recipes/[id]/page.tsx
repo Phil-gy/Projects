@@ -7,6 +7,7 @@ import Link from "next/link";
 import Navigation from "@/components/Navigation";
 import { useEffect, useState } from "react";
 import CookingMode from "@/components/CookingMode";
+import InstructionDetailsEditor from "@/components/InstructionDetailsEditor";
 import RecipePersonal from "@/components/RecipePersonal";
 import PortionCalculator from "@/components/PortionCalculator";
 import { useParams } from "next/navigation";
@@ -18,6 +19,7 @@ import {
   deleteRecipeImage,
   getRecipe,
   getRecipeImages,
+  refreshRecipeStepIngredients,
   setRecipeCoverImage,
   updateRecipe,
   uploadRecipeImage,
@@ -32,6 +34,9 @@ export default function RecipeDetailPage() {
   const id = params.id as string;
 
   const [recipe, setRecipe] = useState<Recipe | null>(null);
+  const [portionFactor, setPortionFactor] = useState(1);
+  const [refreshingSteps, setRefreshingSteps] = useState(false);
+  const [stepImportMessage, setStepImportMessage] = useState("");
   const [draft, setDraft] = useState<RecipeDraft | null>(null);
   const [ratingInput, setRatingInput] = useState("");
   const [images, setImages] = useState<RecipeImage[]>([]);
@@ -60,6 +65,7 @@ export default function RecipeDetailPage() {
           total_time: loadedRecipe.total_time,
           ingredients: loadedRecipe.ingredients,
           instructions: loadedRecipe.instructions,
+          instruction_details: loadedRecipe.instruction_details,
           category: loadedRecipe.category,
           notes: loadedRecipe.notes,
           rating: loadedRecipe.rating,
@@ -455,9 +461,11 @@ export default function RecipeDetailPage() {
             recipeId={recipe.id}
             ingredients={recipe.ingredients}
             servings={recipe.servings}
+            onFactorChange={setPortionFactor}
               />
-              <CookingMode id={recipe.id} instructions={recipe.instructions} />
+              <CookingMode id={recipe.id} instructions={recipe.instructions} instructionDetails={recipe.instruction_details} factor={portionFactor} />
               <RecipePersonal id={recipe.id} />
+              {stepImportMessage && <p role="status">{stepImportMessage}</p>}
 
               {recipe.notes && (
                 <section className="recipeDetailSection">
@@ -467,6 +475,15 @@ export default function RecipeDetailPage() {
               )}
 
               <div className="recipeActionRow">
+                {admin && /^https?:\/\//i.test(recipe.source_url) && <button className="secondaryButton" disabled={refreshingSteps} onClick={async () => {
+                  setRefreshingSteps(true); setStepImportMessage("");
+                  try {
+                    const updated = await refreshRecipeStepIngredients(recipe.id);
+                    setRecipe(updated); setDraft((current) => current ? { ...current, instruction_details: updated.instruction_details } : current);
+                    setStepImportMessage("Step ingredients updated from the original recipe.");
+                  } catch (reason) { setStepImportMessage(reason instanceof Error ? reason.message : "Could not refresh step ingredients."); }
+                  finally { setRefreshingSteps(false); }
+                }}>{refreshingSteps ? "Importing step ingredients…" : "Refresh step ingredients"}</button>}
                 {admin && (
                   <button
                     onClick={beginEditing}
@@ -559,6 +576,7 @@ export default function RecipeDetailPage() {
                 className="textArea"
               />
 
+              <InstructionDetailsEditor instructions={draft.instructions} details={draft.instruction_details} onChange={(instruction_details) => setDraft({ ...draft, instruction_details })} />
               <label className="formLabel">Notes</label>
               <textarea
                 value={draft.notes ?? ""}

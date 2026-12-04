@@ -3,6 +3,19 @@ from datetime import datetime
 from pydantic import BaseModel, Field, field_validator, HttpUrl
 
 
+class RecipeStep(BaseModel):
+    text: str = Field(min_length=1, max_length=10000)
+    title: str = Field(default="", max_length=300)
+    ingredients: list[str] = Field(default_factory=list, max_length=100)
+
+    @field_validator("ingredients")
+    @classmethod
+    def valid_step_ingredients(cls, values):
+        if any(len(item) > 10000 for item in values):
+            raise ValueError("Step ingredients cannot exceed 10000 characters")
+        return [item.strip() for item in values if item.strip()]
+
+
 class RecipeCreate(BaseModel):
     title: str
     source_url: str
@@ -11,6 +24,7 @@ class RecipeCreate(BaseModel):
     total_time: Optional[int] = Field(default=None, ge=0)
     ingredients: list[str] = Field(min_length=1, max_length=500)
     instructions: list[str] = Field(min_length=1, max_length=500)
+    instruction_details: list[RecipeStep] | None = Field(default=None, max_length=500)
     category: Optional[str] = None
     notes: Optional[str] = None
     rating: Optional[float] = Field(default=None, ge=1, le=10, allow_inf_nan=False)
@@ -78,6 +92,7 @@ class AvailableIngredients(BaseModel):
 
 
 class RecipeRead(BaseModel):
+    instruction_details: list[RecipeStep] = Field(default_factory=list)
     structured_ingredients: list[StructuredIngredient] = Field(default_factory=list)
     id: int
     title: str

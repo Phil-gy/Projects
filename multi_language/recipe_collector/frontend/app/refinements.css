@@ -1,4 +1,18 @@
 /* Collection and cooking screens: compact by default, comfortable on touch screens. */
+.instructionSteps > li { margin-bottom: 24px; }
+.instructionStepTitle { margin: 0 0 10px; font-size: 19px; line-height: 1.35; }
+.recipeDetailSection .instructionStepText { margin: 0; }
+.stepIngredients { margin: 0 0 14px; }
+.recipeDetailSection .stepIngredientsLabel { margin: 0 0 7px; color: #64705e; font-size: 12px; font-weight: 700; }
+.recipeDetailSection .stepIngredients ul { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.recipeDetailSection .stepIngredients li { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: 0; padding: 9px 12px; border: 1px solid #dfe5d6; border-radius: 12px; background: #edf2e8; color: #314531; font-size: 15px; font-weight: 600; line-height: 1.4; }
+.stepIngredients img { flex: 0 0 28px; object-fit: contain; }
+.stepIngredients span { min-width: 0; overflow-wrap: anywhere; }
+.stepDetailsEditor { margin: 12px 0 24px; }
+.stepDetailsEditor summary { min-height: 44px; cursor: pointer; font-weight: 700; }
+.stepDetailsEditor .ingredientReview { min-width: 0; margin-top: 12px; }
+.cookingActive .stepIngredients { margin-block: 16px 20px; }
+@media (max-width: 700px) { .instructionStepTitle { font-size: 18px; } .recipeDetailSection .stepIngredients li { padding: 8px 10px; font-size: 14px; } }
 .shoppingButton { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 24px; border: 1px solid #c9d6c6; border-radius: 16px; background: #e8eee2; color: #314831; font-weight: 800; }
 .shoppingButton:hover { background: #dce7d4; }
 @media (max-width: 700px) { .buttonGroup { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .buttonGroup > * { min-width: 0; padding: 12px; font-size: 14px; } }

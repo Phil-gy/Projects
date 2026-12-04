@@ -43,7 +43,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   }
   try {
     const upstream = await fetch(`${base.replace(/\/$/, "")}/${endpoint}${request.nextUrl.search}`, {
-      method: request.method, headers, body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(endpoint === "recipes/scrape" ? 75000 : 60000),
+      method: request.method, headers, body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(endpoint === "recipes/scrape" || /^recipes\/\d+\/refresh-step-ingredients$/.test(endpoint) ? 75000 : 60000),
     });
     let response: NextResponse;
     if (endpoint === "auth/login" && upstream.ok) {

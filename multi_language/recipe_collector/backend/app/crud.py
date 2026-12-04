@@ -4,6 +4,7 @@ from sqlmodel import Session, select
 from app.models import Recipe, RecipeImage, ImageDeletion
 from app.schemas import RecipeCreate, RecipeRead
 from app.ingredient_service import parse_ingredient
+from app.step_service import align_step_details
 from app.text_service import clean_text, normalize_entries, repair_encoding
 
 
@@ -16,6 +17,7 @@ def create_recipe(session: Session, recipe_data: RecipeCreate) -> Recipe:
         total_time=recipe_data.total_time,
         ingredients=json.dumps(recipe_data.ingredients, ensure_ascii=False),
         instructions=json.dumps(recipe_data.instructions, ensure_ascii=False),
+        instruction_details=json.dumps(align_step_details(recipe_data.instructions, recipe_data.instruction_details), ensure_ascii=False),
         category=recipe_data.category,
         notes=recipe_data.notes,
         rating=recipe_data.rating,
@@ -54,6 +56,8 @@ def update_recipe(
     recipe.total_time = recipe_data.total_time
     recipe.ingredients = json.dumps(recipe_data.ingredients, ensure_ascii=False)
     recipe.instructions = json.dumps(recipe_data.instructions, ensure_ascii=False)
+    details = recipe_data.instruction_details if recipe_data.instruction_details is not None else json.loads(recipe.instruction_details)
+    recipe.instruction_details = json.dumps(align_step_details(recipe_data.instructions, details), ensure_ascii=False)
     recipe.category = recipe_data.category
     recipe.notes = recipe_data.notes
     recipe.rating = recipe_data.rating
@@ -93,6 +97,7 @@ def recipe_to_read(recipe: Recipe) -> RecipeRead:
         ingredients=normalize_entries(json.loads(recipe.ingredients)),
         structured_ingredients=[parse_ingredient(line) for line in normalize_entries(json.loads(recipe.ingredients))],
         instructions=normalize_entries(json.loads(recipe.instructions)),
+        instruction_details=align_step_details(normalize_entries(json.loads(recipe.instructions)), json.loads(recipe.instruction_details)),
         category=clean_text(recipe.category) if recipe.category else None,
         notes=repair_encoding(recipe.notes) if recipe.notes else recipe.notes,
         rating=recipe.rating,

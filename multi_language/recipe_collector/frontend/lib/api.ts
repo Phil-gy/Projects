@@ -1,8 +1,10 @@
 export type StructuredIngredient = { original: string; amount: string; unit: string; product: string; preparation: string; canonical_product: string; confidence: string; is_heading: boolean };
+export type RecipeStep = { text: string; title: string; ingredients: string[] };
 export type IngredientMatch = { recipe_id: number; matched: string[]; missing: string[]; uncertain: string[]; score: number };
 import { removeToken } from "./auth";
 
 export type Recipe = {
+  instruction_details?: RecipeStep[];
   id: number;
   title: string;
   source_url: string;
@@ -18,6 +20,7 @@ export type Recipe = {
 };
 
 export type RecipeDraft = {
+  instruction_details?: RecipeStep[] | null;
   title: string;
   source_url: string;
   image_url?: string | null;
@@ -34,6 +37,13 @@ export type RecipeDraft = {
 };
 
 const API_BASE_URL = "/api/backend";
+
+export async function refreshRecipeStepIngredients(id: number): Promise<Recipe> {
+  const response = await fetch(`${API_BASE_URL}/recipes/${id}/refresh-step-ingredients`, { method: "POST", headers: { "Content-Type": "application/json" } });
+  throwIfAuthFailed(response, "Please log in again.");
+  if (!response.ok) throw new Error(await getErrorMessage(response, "Could not refresh step ingredients."));
+  return response.json();
+}
 
 export type ShoppingItem = {
   source_lines?: string[];

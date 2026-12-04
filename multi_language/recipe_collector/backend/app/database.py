@@ -56,6 +56,9 @@ def migrate_database():
                         )
                     )
             connection.execute(text("INSERT INTO schema_migration(version) VALUES (:version)"), {"version": version})
+        recipe_columns = {column["name"] for column in inspect(connection).get_columns("recipe")}
+        if "instruction_details" not in recipe_columns:
+            connection.execute(text("ALTER TABLE recipe ADD COLUMN instruction_details VARCHAR NOT NULL DEFAULT '[]'"))
         if inspect(connection).has_table("shoppingoperation"):
             operation_columns = {column["name"] for column in inspect(connection).get_columns("shoppingoperation")}
             if "result_id" not in operation_columns:

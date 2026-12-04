@@ -104,3 +104,14 @@ Existing shopping entries are recognized from their current names when displayed
 Recipe transfers add compatible quantities including fractions (`½ TL`, `1/3 TL`), mixed numbers, decimal commas, grams/kilograms, litres/millilitres, counts and equivalent package spellings (`Pck.`, `Packung`, `packet`). Package sizes and weight/volume conversions are never guessed. Simple preparation notes such as `Butter (kalt)` are recognized without changing existing list labels. Repeated sync retries do not add the amount twice.
 
 Exact translations and spellings such as `Mehl Typ 405` / `Mehl Type405` match. Different flour types, unspecified flour versus a particular grain/type, ground versus whole almonds, milk versus oat milk, and incompatible or unknown units remain separate. For an intentional substitution, edit the product name in the recipe transfer preview and explicitly allow merging. Uncertain ingredients still require review; illustration matches are never enough to merge foods.
+
+
+### Ingredients for each cooking step
+
+URL and saved-HTML imports retain explicit ingredients supplied for individual steps: JSON-LD `HowToStep.supply` / `recipeIngredient` and ingredient lists inside individual instruction blocks (including eat.de-style lists). Step quantities are not inferred from the global ingredient list. Ambiguous steps and sources without explicit information keep the ordinary instruction text.
+
+Optional `instruction_details` are stored alongside `instructions`; startup migration adds the column with an empty default. Old recipes/backups remain compatible. Metadata survives saving, unrelated edits and backup/restore. When instruction text changes, unmatched metadata is discarded rather than attached to the wrong step. The optional **Ingredients per step** editor lets users review/correct titles and amounts.
+
+The recipe view and cooking mode show **For this step** cards with local product icons. Their amounts follow the portion calculator; numbers embedded in instruction prose stay original. The interface stays English and source labels keep their original language.
+
+For saved recipes, logged-in users can choose **Refresh step ingredients** near **Open original**. This only imports metadata for matching saved instructions. It preserves recipe text and unannotated steps' existing metadata. No matching ingredients produces a message without overwriting existing step data. Deploy the backend before the frontend.

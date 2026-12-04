@@ -12,6 +12,7 @@ class Recipe(SQLModel, table=True):
     total_time: Optional[int] = None
     ingredients: str
     instructions: str
+    instruction_details: str = "[]"
     category: Optional[str] = None
     notes: Optional[str] = None
     rating: Optional[float] = None

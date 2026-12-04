@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Navigation from "@/components/Navigation";
+import InstructionDetailsEditor from "@/components/InstructionDetailsEditor";
 import { useEffect, useRef, useState } from "react";
 import {
   AuthSessionExpiredError,
@@ -548,6 +549,7 @@ export default function AddRecipePage() {
               className="textArea"
             />
 
+            <InstructionDetailsEditor instructions={draft.instructions} details={draft.instruction_details} onChange={(instruction_details) => setDraft({ ...draft, instruction_details })} />
             <label className="formLabel">Notes</label>
             <textarea
               value={draft.notes ?? ""}

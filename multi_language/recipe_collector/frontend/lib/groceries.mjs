@@ -26,7 +26,7 @@ export const GROCERY_CATALOG = [
   { id: "grapes", name: "Grapes", category: "Produce", asset: "1f347", aliases: ["trauben", "weintrauben"] },
   { id: "coffee", name: "Coffee", category: "Drinks", asset: "2615", aliases: ["kaffee", "kaffeebohnen"] },
   { id: "tea", name: "Tea", category: "Drinks", asset: "1f375", aliases: ["tee"] },
-  { id: "cookies", name: "Cookies", category: "Cupboard", asset: "1f36a", aliases: ["kekse", "keks", "cookie"] },
+  { id: "cookies", name: "Cookies", category: "Cupboard", asset: "1f36a", aliases: ["kekse", "keks", "cookie", "Oreo", "Oreo-Kekse", "Oreo Kekse"] },
   { id: "chocolate", name: "Chocolate", category: "Cupboard", asset: "1f36b", aliases: ["schokolade", "schoki", "Milchschokolade", "Zartbitterschokolade", "Kuvertüre", "milk chocolate", "dark chocolate", "white chocolate"] },
   { id: "salt", name: "Salt", category: "Cupboard", asset: "1f9c2", aliases: ["salz"] },
   { id: "fish", name: "Fish", category: "Fridge", asset: "1f41f", aliases: ["fisch", "lachs", "salmon"] },

@@ -11,6 +11,7 @@ from app.instagram_service import is_instagram_url, scrape_instagram_recipe_from
 from app.recipe_metadata import scrape_with_json_ld, safe_call, split_instructions
 from app.schemas import RecipeDraft
 from app.browser_service import browser_import_enabled, fetch_rendered_html
+from app.step_service import enrich_step_details
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +80,7 @@ def scrape_recipe_from_html(html: str, url: str) -> dict:
             recipe = parser(html, url)
             if not recipe.get("ingredients") and not recipe.get("instructions"):
                 continue
-            result = RecipeDraft.model_validate(add_unit_conversion_suggestions(recipe)).model_dump()
+            result = RecipeDraft.model_validate(add_unit_conversion_suggestions(enrich_step_details(html, recipe))).model_dump()
             if result["ingredients"] and result["instructions"]:
                 return result
             # Keep editable partial imports, while trying other parsers for a complete one.

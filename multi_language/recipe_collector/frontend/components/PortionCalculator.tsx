@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePersistentState } from "@/lib/use-persistent-state";
 import IngredientTransfer from "@/components/IngredientTransfer";
@@ -8,7 +8,7 @@ import type { StructuredIngredient } from "@/lib/api";
 import { scaleIngredient } from "@/lib/amounts.mjs";
 import { detectServings } from "@/lib/recipe-browse.mjs";
 
-type PortionCalculatorProps = { ingredients: string[]; structuredIngredients?: StructuredIngredient[]; servings?: string | null; recipeId: number };
+type PortionCalculatorProps = { ingredients: string[]; structuredIngredients?: StructuredIngredient[]; servings?: string | null; recipeId: number; onFactorChange?: (factor: number) => void };
 
 function positiveNumber(value: string): number | null {
   if (!/^\d+(?:[.,]\d+)?$/.test(value.trim())) return null;
@@ -16,7 +16,7 @@ function positiveNumber(value: string): number | null {
   return Number.isFinite(number) && number > 0 ? number : null;
 }
 
-export default function PortionCalculator({ ingredients, structuredIngredients, servings, recipeId }: PortionCalculatorProps) {
+export default function PortionCalculator({ ingredients, structuredIngredients, servings, recipeId, onFactorChange }: PortionCalculatorProps) {
   const detected = detectServings(servings);
   const fingerprint = JSON.stringify([servings, ingredients]);
   const [progress, setProgress, ready, storageError] = usePersistentState(`recipe-portions-${recipeId}`, { fingerprint, original: detected == null ? "" : String(detected), wanted: detected == null ? "" : String(detected), checked: [] as number[], selected: [] as number[], selecting: false });
@@ -32,6 +32,7 @@ export default function PortionCalculator({ ingredients, structuredIngredients, 
   const target = positiveNumber(wanted);
   const ratio = base && target ? target / base : 1;
   const factor = Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+  useEffect(() => { onFactorChange?.(factor); }, [factor, onFactorChange]);
   const scaled = useMemo(() => ingredients.map((item) => factor === 1 ? item : scaleIngredient(item, factor)), [ingredients, factor]);
 
   function toggleIngredient(index: number) {

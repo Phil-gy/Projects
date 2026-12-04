@@ -248,6 +248,34 @@ def edit_recipe(
     return recipe_to_read(recipe)
 
 
+@app.post("/recipes/{recipe_id}/refresh-step-ingredients", response_model=RecipeRead)
+def refresh_step_ingredients(recipe_id: int, session: Session = Depends(get_session), _: bool = Depends(verify_admin_token)):
+    import json
+    from app.step_service import align_step_details
+    recipe = get_recipe_by_id(session, recipe_id)
+    if recipe is None:
+        raise HTTPException(404, "Recipe not found")
+    original = (recipe.source_url, recipe.instructions)
+    if not recipe.source_url.startswith(("https://", "http://")):
+        raise HTTPException(400, "This recipe has no website source. Add step ingredients in the recipe editor.")
+    try:
+        imported = scrape_recipe_from_url(recipe.source_url)
+    except ValueError:
+        raise HTTPException(400, "The source could not be imported. Try again later or add step ingredients in the recipe editor.") from None
+    session.refresh(recipe)
+    if original != (recipe.source_url, recipe.instructions):
+        raise HTTPException(409, "The recipe changed during import. Reload and try again.")
+    lines = recipe_to_read(recipe).instructions
+    incoming = align_step_details(lines, imported.get("instruction_details"))
+    if not any(item["ingredients"] for item in incoming):
+        raise HTTPException(400, "No explicit ingredients were found for the saved steps. The source may have different instructions. You can add them in the recipe editor.")
+    previous = align_step_details(lines, json.loads(recipe.instruction_details))
+    merged = [item if item["ingredients"] else (previous[index] if previous else item) for index, item in enumerate(incoming)]
+    recipe.instruction_details = json.dumps(merged, ensure_ascii=False)
+    session.add(recipe); session.commit(); session.refresh(recipe)
+    return recipe_to_read(recipe)
+
+
 @app.delete("/recipes/{recipe_id}")
 def remove_recipe(
     recipe_id: int,
